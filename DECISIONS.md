@@ -1856,7 +1856,7 @@ D-048's rule: development pins follow the newest 1.7.x once it is a day old.
 
 The peer range stays `<1.8.0` until 1.8.0 is released (then a minor release widens it). CI's `latest-1.8` row had
 every step `continue-on-error`, so it showed success while its tests failed: 28 failed on 1.8.0-beta.6, 74 on beta.10
-(Mark's held decision B from 2026-10-29, settled 2026-11-15: make it fail, but not as a required check).
+(decided 2026-11-15: make it fail, but not as a required check).
 
 - **Two changes in the package, neither visible on 1.7:**
   - **`act`:** 1.8's oauth-provider treats `act` as a reserved access-token claim: it drops it from `accessTokenClaims`
@@ -2060,3 +2060,32 @@ tests; on beta.12 all pass after this change, and nothing changes on 1.7.
 - **Evidence:** on 1.8.0-beta.12, typecheck and the suite, 1274 passed and 196 skipped (Node and workerd); on 1.7.29,
   typecheck, lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the
   suite, 1262 passed and 208 skipped.
+
+## D-086: the fresh-eyes review before 0.9.0: the issuer refuses either form of its issuer as an audience, and stale release text (2026-11-29)
+
+A fresh-eyes review of `v0.8.0..830e03f` (one reviewer that hadn't seen the work, read-only, in its own copy) found no
+blocker. It ran the suite on 1.7.16, 1.7.29 and 1.8.0-beta.12, installed the packed package into hosts on npm and
+pnpm with and without better-auth-saml-idp, and checked the release text against the code. What it found, each
+checked again before the change:
+
+- **The issuer's own issuer as an audience, `src/issuer/exchange.ts`:** the token exchange refused an `audience`
+  equal to the published issuer (`getIssuer`) only. `normalizeAudience` keeps a trailing slash, so with a
+  `jwt.issuer` that isn't in normal form, an audience equal to that raw form went on to the host's policy, and with a
+  policy that allows it, an ID-JAG addressed to the issuer itself was issued (reproduced). Both forms are now refused
+  (`invalid_audience`), as D-085 accepts both in ID tokens; the raw form is computed before the check instead of at
+  step 3. Low risk before: the host's own receiver compares `aud` with the published form. A test in
+  `test/issuer/refusals.test.ts` covers both forms with loopback http audiences allowed, since the test host's
+  issuer is http on localhost and would otherwise be refused as not https before this check, and a control audience
+  on the same host is issued.
+- **Release text:** `docs/versioning.md` said the weekly watch fails on a 1.8 pre-release, which it hasn't done since
+  D-080; its 1.8 section now lists the issuer identifier in tokens as a fourth change for hosts, with
+  `verifyOwnIdToken`'s `publishedIssuer`. The header comment of `.github/workflows/ci.yml` still called the 1.8 row
+  non-blocking. CHANGELOG lines re-wrapped; a comment in `src/issuer/exchange.ts` said getIssuer may normalise
+  "https", which it doesn't (it drops a trailing slash, a query and a fragment, and `URL` normalises the host's case
+  and a default port).
+- **Smaller ones:** D-080's entry named a person and a decision label (now "decided 2026-11-15"); two comments
+  referred to a plan section a reader can't follow (`ci.yml`, `src/issuer/exchange.ts`); the example MCP server's
+  route comment didn't name `/setup`'s rotate; `pnpm-workspace.yaml` said the SAML end-to-end project has its own
+  lockfile, which isn't tracked.
+- **Not changed:** other plan-section references in files this change doesn't touch; bold-label bullets in the
+  docs and DECISIONS.md, the files' own style.

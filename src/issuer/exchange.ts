@@ -1,4 +1,4 @@
-// The token-exchange grant (RFC 8693) that issues ID-JAGs (draft -06 section 4.3), plan section 3.3:
+// The token-exchange grant (RFC 8693) that issues ID-JAGs (draft -06 section 4.3), in six steps:
 //   1. client  2. parameters  3. subject token  4. policy  5. mint  6. record, audit, respond.
 // With `saml.refreshTokens`, one more exact pair: requested_token_type=refresh_token for
 // subject_token_type=saml2 issues a refresh token instead (draft -06 section 4.5,
@@ -216,7 +216,13 @@ export async function handleTokenExchange(input: OAuthExtensionGrantHandlerInput
     const audience = normalized.audience;
     seen.audience = audience;
     const issuer = issuerOf(ctx);
-    if (audience === issuer) refuse("invalid_audience", "our own issuer");
+    // This host's issuer as configured (jwt.issuer ?? baseURL) names it too, when that isn't in normal form: getIssuer
+    // drops a trailing slash, a query and a fragment, and URL normalises the host's case and a default port. On 1.7
+    // our ID tokens carry that raw value; from 1.8.0-beta.11 they carry the published one, getIssuer's
+    // (better-auth/better-auth#12714). Both are accepted, so ID tokens signed before an upgrade still work.
+    const jwtOptions = jwtOptionsOf(ctx.context as unknown as { getPlugin(id: string): unknown });
+    const idTokenIssuer = jwtOptions?.jwt?.issuer ?? ctx.context.baseURL;
+    if (audience === issuer || audience === idTokenIssuer) refuse("invalid_audience", "our own issuer");
     const resources = form.get("resource") ?? [];
     if (resources.length > 1) refuse("unsupported_parameter", "more than one resource");
     const resource = resources[0];
@@ -228,16 +234,11 @@ export async function handleTokenExchange(input: OAuthExtensionGrantHandlerInput
     const requestedScopes = [...new Set(scopeParam.split(" ").filter(Boolean))];
 
     // 3. Subject token: an ID token or a refresh token this IdP issued to this client (S6).
-    const jwtOptions = jwtOptionsOf(ctx.context as unknown as { getPlugin(id: string): unknown });
     // A pairwise client's ID tokens carry a per-client hash, not the user id: refused, not guessed.
     // Its refresh tokens too: the ID-JAG's sub is the user id, which the client could read (D-B14).
     if (client.subjectType === "pairwise" && opts.pairwiseSecret) refuse("pairwise_client", "pairwise subject (not supported in v1)");
     const at = new Date();
     const now = Math.floor(at.getTime() / 1000);
-    // On 1.7 our ID tokens carry the provider's raw issuer (jwt.issuer ?? baseURL), which getIssuer may
-    // normalise (https, no trailing slash); from 1.8.0-beta.11 they carry the published issuer, getIssuer's
-    // (better-auth/better-auth#12714). Both are accepted, so ID tokens signed before an upgrade still work.
-    const idTokenIssuer = jwtOptions?.jwt?.issuer ?? ctx.context.baseURL;
     const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, publishedIssuer: issuer, clientId: client.clientId, jwtOptions, now, at, maxAgeSeconds: options.maxIdTokenAgeSeconds });
     const user = (await ctx.context.internalAdapter.findUserById(subject.sub)) as (User & Record<string, unknown>) | null;
     if (!user || user.id !== subject.sub) return refuse("unknown_subject");

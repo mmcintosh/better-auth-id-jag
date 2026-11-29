@@ -1,8 +1,8 @@
 # Tested at the peer range's minimum and the latest 1.7.x, on the oldest and newest Node LTS, each on
-# Node and inside workerd (vitest's two projects). A non-blocking row runs the newest Better Auth 1.8
-# (pre-releases included): its failures show as failed steps and annotations, but the job stays green
-# until the package supports 1.8. Runners are pinned to ubuntu-24.04 (not ubuntu-latest), and every
-# action to a SHA. Adapters, runtimes and the Workers example join when there is code for them (plan section 4).
+# Node and inside workerd (vitest's two projects). A row on the newest Better Auth 1.8 (pre-releases
+# included) fails when one breaks the suite; it isn't a required check. Runners are pinned to ubuntu-24.04
+# (not ubuntu-latest), and every action to a SHA. The adapter matrix and the Workers example run as jobs of
+# their own.
 name: CI
 on:
   push: { branches: [main] }

@@ -1,6 +1,6 @@
 // Routes: Better Auth under /api/auth (and the /.well-known documents), POST /setup (registers a
-// client, an AI agent or an app, as a confidential client here, or with "link" links an existing client to this
-// server's /mcp; x-setup-key), and /mcp: four tools
+// client, an AI agent or an app, as a confidential client here; with "link" links an existing client to this
+// server's /mcp, with "rotate" gives one a new secret; x-setup-key), and /mcp: four tools
 // (`whoami`, `list_notes`, `add_note`, `delete_note`), for an access token audience-bound to this server's /mcp.
 //
 // /mcp checks the access token with requireMcpAuth (@better-auth/mcp): signature with this server's own keys, `iss` =
