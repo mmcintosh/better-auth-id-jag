@@ -1,5 +1,5 @@
-# Settings only: this repository is one package (test/interop/saml-idp-e2e is its own project, with its
-# own lockfile).
+# Settings only: this repository is one package (test/interop/saml-idp-e2e is its own project; its lockfile
+# isn't tracked).
 
 # Don't install a version published less than a day ago (D-024, as better-auth-saml-idp's D-073): most
 # npm malware is found and pulled within hours. Dependabot waits 3 days (cooldown), so it never proposes

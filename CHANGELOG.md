@@ -22,17 +22,21 @@ What to change when you upgrade from 0.8.x:
   one installed, npm moves it to 1.8.0 when the host's own range allows that (`^1.7.1` does), and stops with
   `ERESOLVE` when it doesn't (an exact `1.7.1`) until the host raises it; pnpm keeps the older one and warns about the
   peer.
+- **The issuer also refuses its own issuer identifier as configured as an audience** (`invalid_audience`), when that
+  isn't in normal form, such as a `jwt.issuer` with a trailing slash. Before, only the published form was refused,
+  so a client could get an ID-JAG addressed to the issuer itself in the other form.
 - **Ready for Better Auth 1.8, which the peer range doesn't allow yet (`<1.8.0`).** On 1.8.0-beta.12, the suite
   passes. The issuer accepts its own ID tokens with either form of its issuer identifier: from 1.8.0-beta.11
   oauth-provider signs them with the issuer it publishes (better-auth/better-auth#12714), where 1.7 uses `jwt.issuer`
   as configured, so with a `jwt.issuer` that isn't in normal form (a trailing slash) 1.8 would have had every ID token
-  refused. `verifyOwnIdToken` takes the published one as `publishedIssuer`. The receiver also passes the ID-JAG's `act` to oauth-provider as its own `act` parameter: 1.8 drops `act`
-  from the extra claims, where 1.7 takes it, so an agent's access token would have read as a person's.
+  refused. `verifyOwnIdToken` takes the published one as `publishedIssuer`. The receiver also passes the ID-JAG's
+  `act` to oauth-provider as its own `act` parameter: 1.8 drops `act` from the extra claims, where 1.7 takes it, so
+  an agent's access token would have read as a person's.
   `tokenExchangeFrom` accepts an extension's `name`, which 1.8's `oauthTokenExchange()` sets. Nothing changes on 1.7.
   `docs/versioning.md` lists what changes for hosts on 1.8: new oauth-provider columns, a client assertion's `aud`
-  as the issuer alone (RFC 10070), and `act` for pairwise clients. CI's 1.8 row now fails when a 1.8 pre-release
-  breaks the suite (it isn't required for merging), and the weekly watch no longer reports 1.8 pre-releases; it still
-  reports 1.8.0 itself.
+  as the issuer alone (RFC 10070), the issuer identifier in tokens, and `act` for pairwise clients. CI's 1.8 row now
+  fails when a 1.8 pre-release breaks the suite (it isn't required for merging), and the weekly watch no longer
+  reports 1.8 pre-releases; it still reports 1.8.0 itself.
 
 ### Example
 
@@ -51,7 +55,8 @@ What to change when you upgrade from 0.8.x:
   fonts only, so the pages still load nothing from other sites. Tested in workerd.
 - **Every tester page a builder passes through has an ⓘ**, from the signed-out home page (what the tester is,
   signing in, each step) to the page before the IdP's sign-in, "Test again" and "Delete my data now" on the results
-  page, and the footer's Help and For AI assistants on every page. Tested in workerd: each of those pages has one, and each step's help section has one pointing at it.
+  page, and the footer's Help and For AI assistants on every page. Tested in workerd: each of those pages has one,
+  and each step's help section has one pointing at it.
 - **The example IdP and MCP server can serve from one custom domain** (`PUBLIC_ORIGIN`): their issuer identifier is
   then always that origin's, and a request to another address (the `workers.dev` one) gets a 308 to the same path
   there. Unset, as in local development, nothing changes. Tested in workerd for both.

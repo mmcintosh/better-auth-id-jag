@@ -89,6 +89,16 @@ describe("refusals: the request (public reasons, specific descriptions)", () => 
     }
   });
 
+  it("our own issuer as configured, when that isn't in normal form (a trailing slash), is our own issuer too: invalid_audience", async () => {
+    // The test host's issuer is http on localhost, so loopback http audiences are allowed here: otherwise both would be
+    // refused as not https, before the check this is about. Another audience on the same host is the control.
+    const host = await createIssuerHost({ jwt: { jwt: { issuer: `${ISSUER}/` } }, issuer: { authorize: allow, allowLoopbackHttpAudiences: true } } as never);
+    const { client, idToken } = await setup(host);
+    expect((await exchange(host, client, idToken, { audience: `${new URL(ISSUER).origin}/other` })).status).toBe(200);
+    takeReasons(host);
+    for (const audience of [ISSUER, `${ISSUER}/`]) await refused(host, await exchange(host, client, idToken, { audience }), "invalid_audience", "invalid_target");
+  });
+
   it("a resource that isn't an absolute URI without a fragment: invalid_resource, never a 500", async () => {
     const host = await createIssuerHost({ issuer: { authorize: allow } });
     const { client, idToken } = await setup(host);
