@@ -16,7 +16,7 @@ What to change when you upgrade from 0.8.x:
 - **better-auth-saml-idp, for SAML subject tokens, is now `>=1.8.0 <2`** (the optional peer; was `>=1.2.0 <2`).
   The interface this package uses hasn't changed since 1.2.0 (`samlIdpExchange` version 1), but 1.8.0 is the release
   it is now tested against: the SAML end-to-end test (`test/interop/saml-idp-e2e`) passes all 19 checks on it, with
-  Better Auth 1.7.27. Every earlier better-auth-saml-idp release is deprecated on npm ("Allows Better Auth versions
+  Better Auth 1.7.29. Every earlier better-auth-saml-idp release is deprecated on npm ("Allows Better Auth versions
   with security advisories; upgrade to 1.8.0 or later, with Better Auth 1.7.16+"), and 1.8.0 asks for the same Better
   Auth range as this package (`>=1.7.16 <1.8.0`). A host without better-auth-saml-idp isn't affected. With an older
   one installed, npm moves it to 1.8.0 when the host's own range allows that (`^1.7.1` does), and stops with
@@ -82,7 +82,8 @@ What to change when you upgrade from 0.8.x:
   `/help.md`, `/llms.txt`). Install links to what changes for hosts on Better Auth 1.8. Examples says the example MCP
   server checks tokens with `requireMcpAuth` and so needs Better Auth 1.7.25 or later (this package still needs
   1.7.16), and that the example IdP and MCP server can serve from one custom domain. Runtimes and databases says the
-  CI row on Better Auth 1.8 fails when a 1.8 release breaks the suite, and isn't required for merging.
+  CI row on Better Auth 1.8 fails when a 1.8 release breaks the suite, and isn't required for merging. Checked again
+  before the release, with the SAML end-to-end test re-run on Better Auth 1.7.29 (`docs/interop.md`).
 - **Okta and xaa.dev re-run after the example MCP server moved to a custom domain** (`docs/interop.md`): Okta's ID
   token and refresh token, and xaa.dev's OIDC and SAML variants, accepted at the new address, each finding the same
   user as before. **Okta 2026.45.1 issued an ID-JAG with any scope asked for**, whatever the connection allowed
