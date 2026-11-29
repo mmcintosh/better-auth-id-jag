@@ -2004,3 +2004,25 @@ D-048's rule: development pins follow the newest 1.7.x once it is a day old.
   it, `concurrency.test.ts` and `hosts.test.ts` passed 20 of 20 on each of five runs; every `better-auth` and
   `@better-auth/*` package once in the lockfile, at 1.7.28, and `kysely` once, at 0.29.9; the SAML end-to-end project
   on 1.7.28 with better-auth-saml-idp 1.8.0, 19 passed.
+
+## D-084: development pin 1.7.29 (2026-11-29)
+
+D-048's rule: development pins follow the newest 1.7.x once it is a day old.
+
+- **Change:** every `better-auth` and `@better-auth/*` development pin 1.7.28 → 1.7.29 (published 2026-11-28), and the
+  SAML end-to-end project with them. `better-call` stays 1.4.6 and `@better-auth/utils` 0.5.1, the versions 1.7.29
+  depends on. The peer range and CI's floor rows stay on 1.7.16: no Better Auth advisory is newer than 2026-11-03
+  (checked 2026-11-29). No test or source change was needed.
+- **1.7.29's "action required" notes:** `createVerificationValue` and `updateVerificationByIdentifier` in Better
+  Auth's internal adapter can now return `null` (#12958, #12975). This package calls neither.
+- **1.7.29's other changes in what this package builds on:** database errors with a non-unique driver code are no
+  longer taken for unique violations (#12957); the jti table's single use doesn't depend on that, since
+  `recordJti` (`src/core/replay.ts`) treats a failed insert as a replay only when the row is then found.
+  oauth-provider's authorization endpoint redirects with `server_error` when a `verification.create.before` hook
+  blocks storing the code (#12958), and its resource admin endpoints no longer answer 500 with Drizzle when a link
+  already exists (#12951); after-commit hooks work with more than one copy of `@better-auth/core` (#12953).
+- **Evidence:** `pnpm audit --prod --audit-level low` "No known vulnerabilities found"; typecheck, lint, `docs:check`
+  (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example Workers'
+  `wrangler deploy --dry-run`; the suite 1260 passed, 208 skipped (Node and workerd; the database adapter rows run in
+  CI); every `better-auth` and `@better-auth/*` package once in the lockfile, at 1.7.29; the SAML end-to-end project
+  on 1.7.29 with better-auth-saml-idp 1.8.0, 19 passed.
