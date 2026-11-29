@@ -67,6 +67,9 @@ For each Worker:
 3. Apply the migrations, deploy, and set the secrets `BETTER_AUTH_SECRET` and `SETUP_KEY`. Use the same `SETUP_KEY` for
    both.
 
+When you update a Worker that is already deployed, apply its migrations again before deploying: only the new ones run.
+The ones named `better_auth_1_8` add the columns Better Auth 1.8's oauth-provider needs; 1.7 ignores them.
+
 Deploy the IdP first, because the MCP server's service binding needs it to exist.
 
 **On a custom domain**, add the route to the Worker's `wrangler.deploy.jsonc` (`"routes": [{ "pattern":
