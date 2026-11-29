@@ -5,8 +5,9 @@
 // An ID token from any other issuer is refused, even one this host trusts elsewhere.
 //
 // What oauth-provider 1.7 puts in an ID token (dist, createIdToken): `iss` = jwt.issuer ??
-// baseURL, `aud` = the client id (a string), `sub` = the user id, or a pairwise value for a
-// pairwise client (refused here: it can't be resolved to a user without the user), `auth_time`,
+// baseURL (from 1.8.0-beta.11: the published issuer, better-auth/better-auth#12714), `aud` =
+// the client id (a string), `sub` = the user id, or a pairwise value for a pairwise client
+// (refused here: it can't be resolved to a user without the user), `auth_time`,
 // `acr` = "0" and no `amr` (customIdTokenClaims can't set either: reserved names are stripped;
 // on 1.8, authenticationContext.resolve can, D-056),
 // `iat`, `exp` = iat + idTokenExpiresIn (default 36000: 10 hours), no `typ` header, and `sid` =
@@ -67,8 +68,14 @@ const idTokenClaimsSchema = z.looseObject({
 export type IdTokenClaims = z.infer<typeof idTokenClaimsSchema>;
 
 export interface IdTokenExpectations {
-  /** Our issuer identifier: what oauth-provider puts in `iss`. */
+  /** Our issuer identifier: what oauth-provider 1.7 puts in `iss` (jwt.issuer ?? baseURL). */
   issuer: string;
+  /**
+   * The issuer the provider publishes in its metadata (its getIssuer), also accepted in `iss`: from 1.8.0-beta.11
+   * oauth-provider puts this one in ID tokens (better-auth/better-auth#12714). The same as `issuer` unless that
+   * isn't in normal form (a trailing slash, for example).
+   */
+  publishedIssuer?: string | undefined;
   /** The authenticated client: it must be an audience of the token. */
   clientId: string;
   jwtOptions: JwtOptions | undefined;
@@ -123,14 +130,14 @@ export async function verifyOwnIdToken(ctx: GenericEndpointContext, token: strin
   const parsed = idTokenClaimsSchema.safeParse(raw);
   if (!parsed.success) return bad(`claims: ${parsed.error.issues.map((i) => i.path.join(".")).join(",")}`);
   const claims = parsed.data;
-  // Expired is expired: no grace (plan §3.3 step 3).
+  // Expired is expired: no grace (plan section 3.3 step 3).
   if (claims.exp <= expected.now) refuse("subject_token_expired");
   if (claims.iat - IAT_SKEW_SECONDS > expected.now) bad("iat in the future");
   // Public, like exp: it depends only on the token, which is the caller's own (D-B22).
   const maxAge = expected.maxAgeSeconds ?? DEFAULT_MAX_AGE_SECONDS;
   if (expected.now - claims.iat > maxAge) refuse("subject_token_expired", `older than ${maxAge} s`);
   // S6: ours, and only ours. Before any key is looked up.
-  if (claims.iss !== expected.issuer) bad("issuer");
+  if (claims.iss !== expected.issuer && claims.iss !== expected.publishedIssuer) bad("issuer");
 
   const key = (await ourKeys(ctx, expected.jwtOptions, expected.now)).find((k) => k.id === header.kid);
   if (!key) return bad("unknown kid");
@@ -151,7 +158,7 @@ export async function verifyOwnIdToken(ctx: GenericEndpointContext, token: strin
     return bad("signature");
   }
 
-  // OIDC Core §3.1.3.7: the client is an audience; with several, azp names it.
+  // OIDC Core section 3.1.3.7: the client is an audience; with several, azp names it.
   const aud = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
   if (!aud.includes(expected.clientId)) bad("audience is not the authenticated client");
   if (aud.length > 1 && claims.azp !== expected.clientId) bad("azp");

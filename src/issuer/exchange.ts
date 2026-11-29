@@ -234,10 +234,11 @@ export async function handleTokenExchange(input: OAuthExtensionGrantHandlerInput
     if (client.subjectType === "pairwise" && opts.pairwiseSecret) refuse("pairwise_client", "pairwise subject (not supported in v1)");
     const at = new Date();
     const now = Math.floor(at.getTime() / 1000);
-    // Our ID tokens carry the provider's raw issuer (jwt.issuer ?? baseURL), which getIssuer may
-    // normalise (https, no trailing slash): check them against what the provider actually signs.
+    // On 1.7 our ID tokens carry the provider's raw issuer (jwt.issuer ?? baseURL), which getIssuer may
+    // normalise (https, no trailing slash); from 1.8.0-beta.11 they carry the published issuer, getIssuer's
+    // (better-auth/better-auth#12714). Both are accepted, so ID tokens signed before an upgrade still work.
     const idTokenIssuer = jwtOptions?.jwt?.issuer ?? ctx.context.baseURL;
-    const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, clientId: client.clientId, jwtOptions, now, at, maxAgeSeconds: options.maxIdTokenAgeSeconds });
+    const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, publishedIssuer: issuer, clientId: client.clientId, jwtOptions, now, at, maxAgeSeconds: options.maxIdTokenAgeSeconds });
     const user = (await ctx.context.internalAdapter.findUserById(subject.sub)) as (User & Record<string, unknown>) | null;
     if (!user || user.id !== subject.sub) return refuse("unknown_subject");
     seen.userId = user.id;
@@ -445,7 +446,7 @@ async function verifySubject(
   input: OAuthExtensionGrantHandlerInput,
   type: string,
   token: string,
-  e: { issuer: string; clientId: string; jwtOptions: JwtOptions | undefined; now: number; at: Date; maxAgeSeconds: number },
+  e: { issuer: string; publishedIssuer: string; clientId: string; jwtOptions: JwtOptions | undefined; now: number; at: Date; maxAgeSeconds: number },
 ): Promise<SubjectTokenClaims> {
   if (type === SAML2_TOKEN_TYPE) {
     // Path (a), D-B26: the SAML IdP verifies and consumes it; then the same steps as any subject.

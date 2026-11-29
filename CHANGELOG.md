@@ -22,8 +22,11 @@ What to change when you upgrade from 0.8.x:
   one installed, npm moves it to 1.8.0 when the host's own range allows that (`^1.7.1` does), and stops with
   `ERESOLVE` when it doesn't (an exact `1.7.1`) until the host raises it; pnpm keeps the older one and warns about the
   peer.
-- **Ready for Better Auth 1.8, which the peer range doesn't allow yet (`<1.8.0`).** On 1.8.0-beta.10, the suite
-  passes. The receiver also passes the ID-JAG's `act` to oauth-provider as its own `act` parameter: 1.8 drops `act`
+- **Ready for Better Auth 1.8, which the peer range doesn't allow yet (`<1.8.0`).** On 1.8.0-beta.12, the suite
+  passes. The issuer accepts its own ID tokens with either form of its issuer identifier: from 1.8.0-beta.11
+  oauth-provider signs them with the issuer it publishes (better-auth/better-auth#12714), where 1.7 uses `jwt.issuer`
+  as configured, so with a `jwt.issuer` that isn't in normal form (a trailing slash) 1.8 would have had every ID token
+  refused. `verifyOwnIdToken` takes the published one as `publishedIssuer`. The receiver also passes the ID-JAG's `act` to oauth-provider as its own `act` parameter: 1.8 drops `act`
   from the extra claims, where 1.7 takes it, so an agent's access token would have read as a person's.
   `tokenExchangeFrom` accepts an extension's `name`, which 1.8's `oauthTokenExchange()` sets. Nothing changes on 1.7.
   `docs/versioning.md` lists what changes for hosts on 1.8: new oauth-provider columns, a client assertion's `aud`
@@ -71,7 +74,7 @@ What to change when you upgrade from 0.8.x:
   token whose client is gone or disabled. A workerd test covers `/mcp` (`test/examples/mcp-server-worker.test.ts`), on
   1.7.25 and 1.8; it is skipped on earlier versions.
 - **The example Workers' migrations add the columns Better Auth 1.8's oauth-provider adds** (for a database made on
-  1.7; 1.7 ignores them).
+  1.7; 1.7 ignores them), including `oauthResource.accessTokenFormat` from 1.8.0-beta.11 in a migration of its own.
 
 ### Documentation
 

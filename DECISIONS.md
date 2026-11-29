@@ -2026,3 +2026,37 @@ D-048's rule: development pins follow the newest 1.7.x once it is a day old.
   `wrangler deploy --dry-run`; the suite 1260 passed, 208 skipped (Node and workerd; the database adapter rows run in
   CI); every `better-auth` and `@better-auth/*` package once in the lockfile, at 1.7.29; the SAML end-to-end project
   on 1.7.29 with better-auth-saml-idp 1.8.0, 19 passed.
+
+## D-085: ready for Better Auth 1.8.0-beta.12: the issuer accepts either form of its issuer in its ID tokens, and the examples' new column (2026-11-29)
+
+D-080 made the suite pass on 1.8.0-beta.10. On 1.8.0-beta.11 and beta.12, CI's 1.8 row (not required) failed 63
+tests; on beta.12 all pass after this change, and nothing changes on 1.7.
+
+- **The issuer's own ID tokens, `src/issuer/exchange.ts` and `src/issuer/subject/id-token.ts`:** 1.7's
+  oauth-provider signs ID tokens with `iss` = `jwt.issuer ?? baseURL` as configured; from 1.8.0-beta.11 with the
+  issuer it publishes, `getIssuer`'s (better-auth/better-auth#12714). The subject-token check compared `iss` with the
+  raw value only, so on 1.8 a host whose `jwt.issuer` isn't in normal form (a trailing slash) would have had every ID
+  token refused (`invalid_request`, reason `invalid_subject_token`). It now accepts either value: both are this host's
+  issuer identifier, the signature must still be by one of its own keys, and an ID token signed before an upgrade
+  keeps working, as Better Auth's own notes for #12714 advise. When the two are the same, nothing changes.
+  `verifyOwnIdToken`, which `better-auth-id-jag/issuer` exports, takes the published value as an optional
+  `publishedIssuer`; without it, only `issuer` is accepted, as before. The test of D-012's case expects the ID token's
+  `iss` by version (`test/issuer/exchange.test.ts`), and a unit test covers both values and refuses others
+  (`test/issuer/id-token.test.ts`).
+- **The examples' column:** 1.8.0-beta.11's oauth-provider adds `oauthResource.accessTokenFormat`
+  (better-auth/better-auth#12656) and refuses to start without it. Each example Worker gets a migration of its own
+  for it (enterprise-idp 0004, mcp-server 0003, tester 0007), generated with `examples/workers/schema.mts` on
+  1.8.0-beta.12 with the earlier migrations applied, rather than an edit of the D-080 migration, which deployed
+  databases have already applied. 1.7 ignores the column. The four workerd tests that apply the migrations load it.
+- **The example MCP server's test tokens, `test/examples/mcp-server-worker.test.ts`:** from 1.8.0-beta.11 oauth-provider
+  accepts a JWT access token only with `typ: at+jwt` (better-auth/better-auth#12667), as its token endpoint signs
+  them. The test signed its tokens through the jwt plugin's `signJWT` endpoint, which sets no `typ`; it now calls the
+  plugin's `signJWT` function with that header, on every version. The example itself needed no change.
+- **Read for changes the tests wouldn't show (beta.11 and beta.12 notes):** `requireMcpAuth` now expects the discovery
+  issuer by default (#12714); the example MCP server passes `issuer` itself. An empty stored `allowedScopes` now allows
+  every scope, and `allowedScopes: []` in the config fails at startup (#12743); the receiver reads only a configured
+  resource's list, so this doesn't change what it grants. CIBA's `allowPublicClients` is removed (#12712); the
+  receiver's own option of that name is unrelated. Nothing else in them touches this package.
+- **Evidence:** on 1.8.0-beta.12, typecheck and the suite, 1274 passed and 196 skipped (Node and workerd); on 1.7.29,
+  typecheck, lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the
+  suite, 1262 passed and 208 skipped.
