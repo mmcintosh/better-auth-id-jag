@@ -88,7 +88,9 @@ What to change when you upgrade from 0.8.x:
   server checks tokens with `requireMcpAuth` and so needs Better Auth 1.7.25 or later (this package still needs
   1.7.16), and that the example IdP and MCP server can serve from one custom domain. Runtimes and databases says the
   CI row on Better Auth 1.8 fails when a 1.8 release breaks the suite, and isn't required for merging. Checked again
-  before the release, with the SAML end-to-end test re-run on Better Auth 1.7.29 (`docs/interop.md`).
+  before the release, with the SAML end-to-end test re-run on Better Auth 1.7.29 (`docs/interop.md`). Conformance
+  says which `iss` an ID token may carry, Errors that an audience naming this issuer is `invalid_target`, and the
+  examples README that an existing deployment applies the new migrations before it deploys.
 - **Okta and xaa.dev re-run after the example MCP server moved to a custom domain** (`docs/interop.md`): Okta's ID
   token and refresh token, and xaa.dev's OIDC and SAML variants, accepted at the new address, each finding the same
   user as before. **Okta 2026.45.1 issued an ID-JAG with any scope asked for**, whatever the connection allowed
