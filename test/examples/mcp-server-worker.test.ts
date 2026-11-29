@@ -8,6 +8,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import m0001 from "../../examples/workers/mcp-server/migrations/0001_init.sql?raw";
 import m0002 from "../../examples/workers/mcp-server/migrations/0002_better_auth_1_8.sql?raw";
+import m0003 from "../../examples/workers/mcp-server/migrations/0003_better_auth_1_8_access_token_format.sql?raw";
 import { REQUIRE_MCP_AUTH_IN_PROCESS } from "../support/better-auth-version";
 
 const workerd = navigator.userAgent === "Cloudflare-Workers";
@@ -65,12 +66,14 @@ describe.skipIf(!workerd || !REQUIRE_MCP_AUTH_IN_PROCESS)("example MCP server as
     const pair = await generateKeyPair("ES256", { extractable: true });
     idpKey = pair.privateKey;
     idpJwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "idp-1", alg: "ES256", use: "sig" }] };
-    for (const sql of [m0001, m0002]) for (const stmt of sql.replace(/^--.*$/gm, "").split(/;\s*\n/).map((s: string) => s.trim()).filter(Boolean)) await cf.env.DB.prepare(stmt).run();
+    for (const sql of [m0001, m0002, m0003]) for (const stmt of sql.replace(/^--.*$/gm, "").split(/;\s*\n/).map((s: string) => s.trim()).filter(Boolean)) await cf.env.DB.prepare(stmt).run();
     worker = (await import("../../examples/workers/mcp-server/src/index")).default as never;
     const { createAuth } = await import("../../examples/workers/mcp-server/src/auth");
     createAuthFor = (e) => createAuth(e as never, MCP);
-    const auth = createAuth(env as never, MCP) as unknown as { api: { signJWT(o: { body: { payload: Record<string, unknown> } }): Promise<{ token: string }> } };
-    sign = async (payload) => (await auth.api.signJWT({ body: { payload } })).token;
+    // Signed as the token endpoint signs access tokens, with typ at+jwt: 1.8 accepts no other (better-auth/better-auth#12667).
+    const { signJWT } = await import("better-auth/plugins");
+    const authContext = await (createAuth(env as never, MCP) as unknown as { $context: Promise<{ getPlugin(id: string): { options?: unknown } | null }> }).$context;
+    sign = (payload) => signJWT({ context: authContext } as never, { options: authContext.getPlugin("jwt")?.options as never, payload, header: { typ: "at+jwt" } } as never);
     const ctx = cf.createExecutionContext();
     const made = await worker.fetch(new Request(`${MCP}/setup`, { method: "POST", headers: { "x-setup-key": env.SETUP_KEY as string, "content-type": "application/json" }, body: JSON.stringify({ email: "operator@example.net", password: "example-password-1234" }) }), env, ctx);
     await cf.waitOnExecutionContext(ctx);

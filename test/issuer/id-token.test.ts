@@ -23,9 +23,9 @@ async function ours(alg: "ES256" | "RS256" = "ES256") {
 
 const ctx = {} as GenericEndpointContext;
 
-async function outcome(token: string, jwtOptions: JwtOptions, o: { clientId?: string; now?: number; maxAgeSeconds?: number } = {}): Promise<string> {
+async function outcome(token: string, jwtOptions: JwtOptions, o: { clientId?: string; now?: number; maxAgeSeconds?: number; issuer?: string; publishedIssuer?: string } = {}): Promise<string> {
   try {
-    const c = await verifyOwnIdToken(ctx, token, { issuer: ISS, clientId: o.clientId ?? CLIENT, jwtOptions, now: o.now ?? NOW, ...(o.maxAgeSeconds !== undefined ? { maxAgeSeconds: o.maxAgeSeconds } : {}) });
+    const c = await verifyOwnIdToken(ctx, token, { issuer: o.issuer ?? ISS, publishedIssuer: o.publishedIssuer, clientId: o.clientId ?? CLIENT, jwtOptions, now: o.now ?? NOW, ...(o.maxAgeSeconds !== undefined ? { maxAgeSeconds: o.maxAgeSeconds } : {}) });
     return `ok:${c.sub}`;
   } catch (e) {
     if (e instanceof IdJagRefusal) return `${e.reason}:${e.detail ?? ""}`;
@@ -81,6 +81,17 @@ describe("verifyOwnIdToken", () => {
     const jwtOptions = { adapter: { getJwks: async () => [jwk] } } as unknown as JwtOptions;
     const token = await new SignJWT({ iss: ISS, aud: CLIENT, sub: "user-1", iat: NOW, exp: NOW + 600 }).setProtectedHeader({ alg: "HS256", kid: "hs" }).sign(secret);
     expect(await outcome(token, jwtOptions)).toBe("invalid_subject_token:alg");
+  });
+
+  it("accepts the raw issuer and the published one (1.8's ID tokens carry it, better-auth#12714), nothing else", async () => {
+    const k = await ours();
+    const both = { issuer: `${ISS}/`, publishedIssuer: ISS };
+    expect(await outcome(await k.sign({ iss: `${ISS}/` }), k.jwtOptions, both)).toBe("ok:user-1");
+    expect(await outcome(await k.sign({ iss: ISS }), k.jwtOptions, both)).toBe("ok:user-1");
+    expect(await outcome(await k.sign({ iss: "https://other.example" }), k.jwtOptions, both)).toBe("invalid_subject_token:issuer");
+    expect(await outcome(await k.sign({ iss: `${ISS}//` }), k.jwtOptions, both)).toBe("invalid_subject_token:issuer");
+    // A caller that names only the raw issuer accepts only that one, as before.
+    expect(await outcome(await k.sign({ iss: ISS }), k.jwtOptions, { issuer: `${ISS}/` })).toBe("invalid_subject_token:issuer");
   });
 
   it("refuses: another issuer, an unknown kid, a key whose alg differs, a missing claim, keys past their grace period", async () => {

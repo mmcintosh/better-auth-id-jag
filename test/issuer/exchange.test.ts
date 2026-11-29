@@ -325,10 +325,12 @@ describe("the ID-JAG's iss when the jwt issuer isn't in normal form (D-012)", ()
   it("ID tokens with the raw issuer still verify; the ID-JAG carries the metadata's normal form", async () => {
     const { createIssuerHost, setup, exchange, ISSUER } = await import("../support/issuer-host");
     const { decodeJwt } = await import("jose");
-    // A trailing slash: the provider signs ID tokens with it, and publishes the issuer without it.
+    // A trailing slash: on 1.7 the provider signs ID tokens with it, and publishes the issuer without it. From
+    // 1.8.0-beta.11 its tokens carry the published issuer (better-auth/better-auth#12714), so there the ID token
+    // already has the normal form; the ID-JAG has it either way.
     const host = await createIssuerHost({ jwt: { jwt: { issuer: `${ISSUER}/` } }, issuer: { authorize: () => ({ decision: "allow", scopes: ["read"] }) } } as never);
     const { client, idToken } = await setup(host);
-    expect(decodeJwt(idToken).iss).toBe(`${ISSUER}/`);
+    expect(decodeJwt(idToken).iss).toBe(BETTER_AUTH_1_8 ? ISSUER : `${ISSUER}/`);
     const r = await exchange(host, client, idToken);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const meta = (await (await host.auth.handler(new Request(`${host.base}/.well-known/oauth-authorization-server/api/auth`))).json()) as { issuer: string };
