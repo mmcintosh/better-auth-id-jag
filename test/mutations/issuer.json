@@ -179,11 +179,30 @@
  {
   "name": "S6 iss not checked",
   "file": "src/issuer/subject/id-token.ts",
-  "a": "  if (claims.iss !== expected.issuer) bad(\"issuer\");\n",
+  "a": "  if (claims.iss !== expected.issuer && claims.iss !== expected.publishedIssuer) bad(\"issuer\");\n",
   "b": "",
   "paths": [
    "test/issuer/refusals.test.ts",
    "test/issuer/id-token.test.ts"
+  ]
+ },
+ {
+  "name": "S6 ID token with the published issuer refused (1.8's form)",
+  "file": "src/issuer/subject/id-token.ts",
+  "a": " && claims.iss !== expected.publishedIssuer) bad(\"issuer\");",
+  "b": ") bad(\"issuer\");",
+  "paths": [
+   "test/issuer/id-token.test.ts"
+  ]
+ },
+ {
+  "name": "S6 ID token with the issuer as configured refused (1.7's form)",
+  "file": "src/issuer/subject/id-token.ts",
+  "a": "  if (claims.iss !== expected.issuer && claims.iss !== expected.publishedIssuer) bad(\"issuer\");",
+  "b": "  if (claims.iss !== expected.publishedIssuer) bad(\"issuer\");",
+  "paths": [
+   "test/issuer/id-token.test.ts",
+   "test/issuer/exchange.test.ts"
   ]
  },
  {
@@ -522,8 +541,26 @@
  {
   "name": "Req own issuer as audience",
   "file": "src/issuer/exchange.ts",
-  "a": "    if (audience === issuer) refuse(\"invalid_audience\", \"our own issuer\");\n",
+  "a": "    if (audience === issuer || audience === idTokenIssuer) refuse(\"invalid_audience\", \"our own issuer\");\n",
   "b": "",
+  "paths": [
+   "test/issuer/refusals.test.ts"
+  ]
+ },
+ {
+  "name": "Req own issuer (normal form) allowed as audience",
+  "file": "src/issuer/exchange.ts",
+  "a": "    if (audience === issuer || audience === idTokenIssuer) refuse(",
+  "b": "    if (audience === idTokenIssuer) refuse(",
+  "paths": [
+   "test/issuer/refusals.test.ts"
+  ]
+ },
+ {
+  "name": "Req own issuer as configured (not in normal form) allowed as audience",
+  "file": "src/issuer/exchange.ts",
+  "a": "    if (audience === issuer || audience === idTokenIssuer) refuse(",
+  "b": "    if (audience === issuer) refuse(",
   "paths": [
    "test/issuer/refusals.test.ts"
   ]
@@ -1124,11 +1161,22 @@
  {
   "name": "D-012: ID tokens checked against the normalised issuer",
   "file": "src/issuer/exchange.ts",
-  "a": "{ issuer: idTokenIssuer, clientId",
-  "b": "{ issuer, clientId",
+  "a": "{ issuer: idTokenIssuer, publishedIssuer: issuer, clientId",
+  "b": "{ issuer, publishedIssuer: issuer, clientId",
   "paths": [
    "test/issuer/exchange.test.ts"
   ]
+ },
+ {
+  "name": "D-012: the published issuer not passed to the ID-token check",
+  "file": "src/issuer/exchange.ts",
+  "a": "{ issuer: idTokenIssuer, publishedIssuer: issuer, clientId",
+  "b": "{ issuer: idTokenIssuer, clientId",
+  "paths": [
+   "test/issuer/exchange.test.ts"
+  ],
+  "expect": "survive",
+  "why": "Seen only on Better Auth 1.8, where the host's ID tokens carry the published issuer (better-auth/better-auth#12714): there the D-012 exchange test fails (checked on 1.8.0-beta.12). On 1.7, which this run uses, they carry the issuer as configured. The ID-token check's own handling of the published issuer is caught (\"S6 ID token with the published issuer refused\")."
  },
  {
   "name": "D-012: iss from a copy of the issuer logic, not getIssuer",
@@ -1195,8 +1243,8 @@
    },
    {
     "file": "src/issuer/subject/id-token.ts",
-    "a": "  if (claims.iss !== expected.issuer) bad(\"issuer\");\n",
-    "b": "  if (claims.iss !== expected.issuer) bad(\"issuer\");\n  if (expected.now - claims.iat > maxAge) refuse(\"subject_token_expired\", `older than ${maxAge} s`);\n"
+    "a": "  if (claims.iss !== expected.issuer && claims.iss !== expected.publishedIssuer) bad(\"issuer\");\n",
+    "b": "  if (claims.iss !== expected.issuer && claims.iss !== expected.publishedIssuer) bad(\"issuer\");\n  if (expected.now - claims.iat > maxAge) refuse(\"subject_token_expired\", `older than ${maxAge} s`);\n"
    }
   ],
   "paths": [
@@ -1908,8 +1956,8 @@
  {
   "name": "P3-S3 path (a): the body's client_id passed to the SAML verifier",
   "file": "src/issuer/exchange.ts",
-  "a": "const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, clientId: client.clientId,",
-  "b": "const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, clientId: form.get(\"client_id\")?.[0] ?? client.clientId,",
+  "a": "const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, publishedIssuer: issuer, clientId: client.clientId,",
+  "b": "const subject = await verifySubject(input, subjectTokenType, subjectToken, { issuer: idTokenIssuer, publishedIssuer: issuer, clientId: form.get(\"client_id\")?.[0] ?? client.clientId,",
   "paths": [
    "test/issuer/saml-subject.test.ts"
   ]

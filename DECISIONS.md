@@ -2089,3 +2089,24 @@ checked again before the change:
   lockfile, which isn't tracked.
 - **Not changed:** other plan-section references in files this change doesn't touch; bold-label bullets in the
   docs and DECISIONS.md, the files' own style.
+
+## D-087: the issuer's mutation list follows D-085 and D-086 (2026-11-30)
+
+The weekly mutation run on 2026-11-30 failed in its issuer job
+([run 46353172811](https://github.com/mmcintosh/better-auth-id-jag/actions/runs/46353172811)): 257 caught, 10
+expected survivors, and 5 entries in `test/mutations/issuer.json` that no longer matched the code, because D-085 and
+D-086 changed the lines they break. The mutation run isn't part of PR CI, so both changes and the 0.9.0 release went
+out without it noticing. The checks themselves were in place and tested; only their mutations had stopped running.
+Tests only, no change to the package.
+
+- **The five entries brought up to date:** "S6 iss not checked", "Req own issuer as audience", "D-012: ID tokens
+  checked against the normalised issuer", "D-B22 age cap checked after the issuer" and "P3-S3 path (a)" now match the
+  current lines in `src/issuer/subject/id-token.ts` and `src/issuer/exchange.ts`. All are caught.
+- **Five new entries, four for the halves of the two new checks and one for passing the published issuer:** an ID
+  token with the published issuer refused, and one with the issuer as configured refused (D-085); an audience equal
+  to the published issuer allowed, and one equal to the issuer as configured allowed (D-086). All four are caught.
+  The fifth, the exchange not passing the published issuer to the ID-token check, survives on 1.7, which the run
+  uses, because there the host's ID tokens carry the issuer as configured. On 1.8.0-beta.12 the D-012 exchange test
+  catches it (checked). It is listed as an expected survivor with that reason.
+- **Evidence:** `python3 scripts/mutate.py test/mutations/issuer.json` on Better Auth 1.7.29: 277 mutations, 266
+  caught, 11 expected survivors, 0 problems, exit 0.
