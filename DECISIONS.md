@@ -2142,3 +2142,36 @@ advisory with a fix doesn't stay open. This replaces D-082's "reported under cod
 - **Evidence:** `pnpm audit` at every level finds nothing (before: `cross-spawn` and `effect`, both through `prisma`);
   the lockfile has one `cross-spawn` (7.1.2) and one `effect` (3.22.5); the Prisma CLI starts on `effect` 3.22.5. The
   Prisma adapter tests run in CI's `prisma-postgres` row.
+
+## D-089: the release job's npm 12.2.3, and better-auth-saml-idp 1.8.1 in development (2026-12-01)
+
+Two development-only moves, no change to the package.
+
+- **npm 12.2.3 in `.github/npm-cli`** (was 12.2.1, the release job's CLI, D-026). It bundles `undici` 6.29.1 and
+  `ip-address` 10.7.5, which fix the six advisories that folder's OSV list ignored for them (GHSA-rxp7-6hxx-x8q5 for
+  `ip-address`; GHSA-4qv8-2p9j-2685, GHSA-xjj6-f33q-929c, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm and
+  GHSA-9fm3-97px-rjf6 for `undici`, each fixed in 6.29.1), so those six entries go, and so does the dependency review's
+  `allow-ghsas` line, which held three of them (D-054). The `glob` and `minimatch` entries stay: npm 12.2.3 still
+  bundles `glob` 13.0.6 and `minimatch` 10.2.5. Dependabot's update job for that folder has been failing, so this was
+  done by hand: `npm install --package-lock-only` with the new version; the lockfile's `npm` integrity is the
+  registry's for 12.2.3. Dependabot's ignore list for the folder is unchanged, since it holds npm's bundled
+  dependencies as a kind.
+- **Three more advisories in what npm bundles, raised 2026-12-01** (Dependabot #46 to #48), the same in npm 12.2.1
+  and 12.2.3: `glob` 13.0.6 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), medium; already
+  in the OSV list since D-058, raised again because the advisory now names 13.0.7 as a fix), `minimatch` 10.2.5
+  ([GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), medium, `minimatch.escape()` output;
+  fixed in 11.0.8, and npm asks for `^10.2.5`) and `tar` 7.5.22
+  ([GHSA-25mm-r35j-6hgm](https://github.com/advisories/GHSA-25mm-r35j-6hgm), high, a synchronous extraction that never
+  finishes after a failing entry; fixed in 8.0.0, and npm asks for `^7.5.22`). Only a newer npm can bring any of them,
+  and the release job's npm reads only the package tarball the same job has just built (`npm stage publish
+  ./out/*.tgz`) and matches only patterns we control: the third case of D-088's rule.
+  Dismissed as tolerable risk; the `minimatch` and `tar` advisories are added to the OSV list with the same expiry,
+  and `tar` to Dependabot's ignore list for the folder.
+- **better-auth-saml-idp 1.8.1** (was 1.8.0) as the development dependency and in the SAML end-to-end project. 1.8.1
+  (2026-11-30) notices when a host's `verification.create.before` hook refuses a write, where 1.8.0 took it as done.
+  One of those writes is the assertion-exchange record this package's SAML paths read: 1.8.1 now logs that it wasn't
+  written, instead of leaving an exchange to fail later with nothing logged. Its peer range
+  is unchanged (`better-auth` and `@better-auth/core` `>=1.7.16 <1.8.0`), and so is this package's optional peer
+  (`>=1.8.0 <2`): 1.8.0 still works, 1.8.1 is what it is now tested against. The README and `docs/interop.md` name
+  1.8.1 as the tested release.
+- **Evidence:** the SAML end-to-end project on better-auth-saml-idp 1.8.1 and Better Auth 1.7.29: 19 passed, 0 failed.
