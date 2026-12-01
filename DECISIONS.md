@@ -2110,3 +2110,35 @@ Tests only, no change to the package.
   catches it (checked). It is listed as an expected survivor with that reason.
 - **Evidence:** `python3 scripts/mutate.py test/mutations/issuer.json` on Better Auth 1.7.29: 277 mutations, 266
   caught, 11 expected survivors, 0 problems, exit 0.
+
+## D-088: development-only advisories: take the fix where one exists (`cross-spawn`, `effect`), ignore npm's bundled `glob` (2026-12-01)
+
+GitHub published two advisories on 2026-12-01 that reach this repository but not the published package, and the
+`effect` advisory from D-082 was still open. The maintainer set one rule for development-only advisories, the same
+in this repository, better-auth-saml-idp and better-auth-scim-provisioning (2026-12-01): when a fix is inside the
+ranges already allowed, a lockfile update; when an exact pin blocks it, a narrow override with its reason, removed
+once upstream ships the fix; when no fix exists, dismissed as tolerable risk with an expiring ignore entry. An
+advisory with a fix doesn't stay open. This replaces D-082's "reported under code scanning without blocking" for
+`effect`; the OSV scan still reports the development tier without blocking.
+
+- **`cross-spawn` 7.0.6 → 7.1.2** ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+  critical, Windows only; code scanning #35): command injection through batch files on Windows. The path is this
+  repository's `prisma` development dependency (the adapter tests) → `@prisma/dev`, which pins `foreground-child`
+  3.3.1 exactly, but `foreground-child` 3.3.1 asks for `cross-spawn` `^7.0.6`, so the fix (7.1.0) is inside its range.
+  A lockfile update, no override. `pnpm update cross-spawn` also moved `postcss` and `source-map-js`, so it wasn't
+  used: a temporary override resolved 7.1.2 and was removed again, and the lockfile change is `cross-spawn` alone.
+- **`effect` 3.20.0 → 3.22.5 by an override** ([GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw),
+  high; code scanning #34, open since 2026-11-20): `prisma` 7.10.1 → `@prisma/config`, which pins `effect` at exactly
+  3.20.0. `"effect@<3.22.1": "^3.22.1"` under `pnpm.overrides`, as better-auth-saml-idp has had since 2026-11-29.
+  Prisma's own 7.11 development builds depend on `effect` 3.22.1. The override touches only versions below the fix,
+  so it does nothing once Prisma moves; remove it when a stable Prisma 7 release depends on a fixed `effect` (the
+  newest stable release is still 7.10.1).
+- **npm's bundled `glob` 13.0.6** ([GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), medium;
+  Dependabot #45): ignore patterns skip the brace-expansion limit that ordinary patterns get. The same case as the
+  `glob` and `minimatch` entries in D-058: it is inside npm 12.2.1 in `.github/npm-cli`, which only the release job
+  uses, on patterns we control. The fix is `glob` 14.0.6, and npm 12.2.3, the newest release, still asks for `^13.0.6`,
+  so no fix is reachable. Dismissed as tolerable risk and added to that folder's OSV list with the same expiry as the
+  others. `glob` is already in Dependabot's ignore list for the folder.
+- **Evidence:** `pnpm audit` at every level finds nothing (before: `cross-spawn` and `effect`, both through `prisma`);
+  the lockfile has one `cross-spawn` (7.1.2) and one `effect` (3.22.5); the Prisma CLI starts on `effect` 3.22.5. The
+  Prisma adapter tests run in CI's `prisma-postgres` row.
