@@ -86,11 +86,11 @@
     "@better-auth/scim": "1.7.29",
     "@better-auth/sso": "1.7.29",
     "@biomejs/biome": "2.6.9",
-    "@cloudflare/vitest-plugin": "1.9.2",
-    "@cloudflare/workers-types": "5.20261125.1",
+    "@cloudflare/vitest-plugin": "1.10.0",
+    "@cloudflare/workers-types": "5.20261128.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@types/node": "26.6.8",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "better-auth": "1.7.29",
     "better-auth-saml-idp": "1.8.0",
@@ -106,8 +106,8 @@
     "publint": "0.3.25",
     "typescript": "7.0.2",
     "typescript-5": "npm:typescript@5.9.3",
-    "vitest": "5.1.1",
-    "wrangler": "4.168.0"
+    "vitest": "5.1.2",
+    "wrangler": "4.169.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
