@@ -2175,3 +2175,19 @@ Two development-only moves, no change to the package.
   (`>=1.8.0 <2`): 1.8.0 still works, 1.8.1 is what it is now tested against. The README and `docs/interop.md` name
   1.8.1 as the tested release.
 - **Evidence:** the SAML end-to-end project on better-auth-saml-idp 1.8.1 and Better Auth 1.7.29: 19 passed, 0 failed.
+
+## D-090: `ws` 8.23.1 by an override, past Miniflare's exact pin (2026-12-01)
+
+[GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) (high, published 2026-12-01): `ws` answers
+every ping with a pong without limit, so a peer can exhaust memory; `ws` 8.x below 8.23.0. This repository had `ws`
+8.21.0 through Miniflare (`@cloudflare/vitest-plugin` and `wrangler`, development only). Every Miniflare 5 release,
+including 5.20261129.0-beta that `wrangler` 4.170.0 uses, pins `ws` at exactly 8.21.0, so no update reaches the fix:
+the second case of D-088's rule, a narrow override.
+
+- **`"ws@>=8.0.0 <8.23.0": "^8.23.0"` under `pnpm.overrides`.** It touches only the affected 8.x versions, leaves
+  other majors alone, and does nothing once Miniflare moves; remove it when a Miniflare release depends on `ws` 8.23.0
+  or later. better-auth-saml-idp and better-auth-scim-provisioning have the same `ws` 8.21.0 through Miniflare and
+  take the same override.
+- **Evidence:** the lockfile has one `ws` (8.23.1) and nothing else moved; `pnpm audit` finds nothing at any level;
+  the workerd test project, which runs on Miniflare, 659 passed, 77 skipped; the three example Workers' `wrangler
+  deploy --dry-run` succeed.
