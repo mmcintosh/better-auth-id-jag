@@ -70,8 +70,8 @@ importers:
         specifier: 1.7.29
         version: 1.7.29(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(typescript@7.0.2))(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261125.1)(@electric-sql/pglite@0.4.3)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(typescript@7.0.2))(@types/pg@8.23.1)(kysely@0.29.9)(mysql2@3.24.6(@types/node@26.6.8))(pg@8.23.1)(postgres@3.4.7)(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)))(mongodb@7.9.1)(mysql2@3.24.6(@types/node@26.6.8))(pg@8.23.1)(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1(@types/node@26.6.8)(vite@8.3.4(@types/node@26.6.8)(esbuild@0.28.2)(jiti@2.7.0)))
       better-auth-saml-idp:
-        specifier: 1.8.0
-        version: 1.8.0(ca3ca925bb37e2d3861a7e1a9e49c64d)
+        specifier: 1.8.1
+        version: 1.8.1(ca3ca925bb37e2d3861a7e1a9e49c64d)
       better-auth-scim-provisioning:
         specifier: 1.8.2
         version: 1.8.2(better-auth@1.7.29(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(typescript@7.0.2))(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261125.1)(@electric-sql/pglite@0.4.3)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(typescript@7.0.2))(@types/pg@8.23.1)(kysely@0.29.9)(mysql2@3.24.6(@types/node@26.6.8))(pg@8.23.1)(postgres@3.4.7)(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)))(mongodb@7.9.1)(mysql2@3.24.6(@types/node@26.6.8))(pg@8.23.1)(prisma@7.10.1(@types/node@26.6.8)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@5.1.1(@types/node@26.6.8)(vite@8.3.4(@types/node@26.6.8)(esbuild@0.28.2)(jiti@2.7.0))))
@@ -1347,8 +1347,8 @@ packages:
     resolution: {integrity: sha512-NZKeq9AfyQvEeNlN0zSYAaWrmBffJh3IELMZfRpJVWgrpEbtEpnjvzqBPf+mxoI287JohRDoa+/nsfqqiZmF6g==}
     engines: {node: '>= 6.0.0'}
 
-  better-auth-saml-idp@1.8.0:
-    resolution: {integrity: sha512-5sSsOTSZ6wVkypBgBDmqw4hsSwKE7bt2zu6ET8+ahdX4mdswfK4yG87pZuQqV75/ApCSILGT/95y95tSSKBHwg==}
+  better-auth-saml-idp@1.8.1:
+    resolution: {integrity: sha512-lMrcsGkfUpQfYx9Qe2W5YO+XyLhXs9I7kKbQiAFXQkkGyDOkbB2z1gPDJ5tzh8EDvpuabyBUQdte8gDRCD5n6A==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3726,7 +3726,7 @@ snapshots:
 
   aws-ssl-profiles@1.1.2: {}
 
-  better-auth-saml-idp@1.8.0(ca3ca925bb37e2d3861a7e1a9e49c64d):
+  better-auth-saml-idp@1.8.1(ca3ca925bb37e2d3861a7e1a9e49c64d):
     dependencies:
       '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.7))(jose@6.2.17)(kysely@0.29.9)(nanostores@1.5.4)
       '@xmldom/xmldom': 0.9.12

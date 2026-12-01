@@ -21,5 +21,5 @@ pnpm install --ignore-workspace --ignore-scripts   # its own project, not part o
 node e2e.mjs
 ```
 
-It installs better-auth-saml-idp **1.8.0 from npm** (the first release with assertion exchange was 1.2.0). To test an
+It installs better-auth-saml-idp **1.8.1 from npm** (the first release with assertion exchange was 1.2.0). To test an
 unreleased branch instead, point the dependency at `file:../../../../better-auth-saml-idp`.
