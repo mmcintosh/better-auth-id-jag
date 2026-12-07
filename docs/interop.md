@@ -617,10 +617,10 @@ INTEROP_ZIPIDP=1 pnpm vitest run --project node test/interop/zipidp.test.ts
 
 [identity-provider.net](https://identity-provider.net) ("ZipIdP") is a stub IdP for testing Cross App Access, one
 of the [xaa.rocks](https://xaa.rocks) tools. Anyone can make a sandbox (no account: a cookie), and sign-in is
-simulated (any username, any 6-digit code). The test makes a sandbox, registers our receiver's authorization server
-(its issuer as the audience), the MCP resource and an agent client with a connection to our receiver, signs a user
-in, and exchanges the ID token, then the refresh token, for ID-JAGs. Our receiver runs in-process and fetches only
-ZipIdP's real JWKS. The test deletes every record it made (a sandbox itself can't be deleted).
+simulated (the consent page takes any username). The test makes a sandbox, registers our receiver's authorization
+server (its issuer as the audience), the MCP resource and an agent client with a connection to our receiver, signs a
+user in, and exchanges the ID token, then the refresh token, for ID-JAGs. Our receiver runs in-process and fetches
+only ZipIdP's real JWKS. The test deletes every record it made (a sandbox itself can't be deleted).
 
 ### Result (2026-10-14)
 
@@ -639,6 +639,15 @@ All 4 passed. ZipIdP's ID-JAG: `typ` `oauth-id-jag+jwt`, RS256 with a key from `
 ZipIdP's JWKS mixes its RS256 key with ML-DSA keys (`kty: "AKP"`); that doesn't affect picking the RS256 key.
 It puts a `sub_id` in the ID-JAG only for users who signed in through an upstream IdP, so SAML subjects aren't
 tested here (MCPJam and xaa.dev cover them).
+
+### Re-run after ZipIdP changed its forms (2026-12-07)
+
+The scheduled run failed on 2026-12-07 because ZipIdP's pages had changed in three ways. A client's redirect URIs are
+now rows, each with its own ID token algorithm (`redirect_uris[0][uri]`, `redirect_uris[0][alg]`). An audience can
+belong to only one Resource AS across all sandboxes (ZipIdP answers "Another Resource AS already uses that audience.").
+And there is no separate sign-in page: the consent page asks which username to send. The test now sends the redirect
+URI as a row, gives our receiver a new host name on each run, fills in the username on the consent page, and deletes
+what it made even when its setup fails partway. All 4 passed again (Better Auth 1.7.29, Node 24.12.0).
 
 ## PingFederate → our receiver
 
