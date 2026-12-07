@@ -1,10 +1,10 @@
 // Interop, live: identity-provider.net ("ZipIdP", a stub IdP for testing Cross App Access, listed on
 // xaa.rocks) as the issuer → our receiver. A real, independent ID-JAG issuer on the internet: the test
 // makes a fresh sandbox there (no account: a cookie), registers our receiver's authorization server,
-// the MCP resource and an agent client, signs a user in (any username and 6-digit code), and exchanges
-// the ID token, then the refresh token, for ID-JAGs. Our receiver runs in-process; the only thing it
-// fetches is ZipIdP's real JWKS. Every record the test made is deleted afterwards (a sandbox itself
-// can't be). Gated: INTEROP_ZIPIDP=1, Node only (docs/interop.md).
+// the MCP resource and an agent client, signs a user in (the consent page takes any username), and
+// exchanges the ID token, then the refresh token, for ID-JAGs. Our receiver runs in-process; the only
+// thing it fetches is ZipIdP's real JWKS. Every record the test made is deleted afterwards (a sandbox
+// itself can't be). Gated: INTEROP_ZIPIDP=1, Node only (docs/interop.md).
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decodeJwtPart, type McpHost, mcpClient, mcpHost, redeemAt } from "../support/interop-hosts";
@@ -107,11 +107,9 @@ async function signIn(zip: Sandbox, agent: World["agent"]) {
   let r = await zip.request(`/authorize?${q}`);
   for (let i = 0; i < 8 && !r.location.startsWith(REDIRECT); i++) {
     if (r.location) r = await zip.request(r.location);
-    else if (r.html.includes('action="/login"')) {
-      const ret = decode(r.html.match(/name="return" value="([^"]*)"/)?.[1] ?? "");
-      r = await zip.request("/login", { ...Sandbox.csrf(r.html), return: ret, username: "idjag-interop", code: "123456" });
-    } else if (r.html.includes('action="/authorize"')) {
-      r = await zip.request("/authorize", Sandbox.fields(r.html, "/authorize", {}));
+    else if (r.html.includes('action="/authorize"')) {
+      // The consent page asks which username to send: each name is its own account in the sandbox.
+      r = await zip.request("/authorize", Sandbox.fields(r.html, "/authorize", { username: "idjag-interop" }));
     } else throw new Error(`stuck signing in: ${r.status} ${r.html.slice(0, 300)}`);
   }
   const code = new URL(r.location).searchParams.get("code");
@@ -148,15 +146,17 @@ async function exchange(w: World, subject: "id_token" | "refresh_token") {
 }
 
 let w: World;
+let zip: Sandbox | undefined; // set first, so records made before a failed setup are deleted too
 const refusedReason = () => w.h.refused.at(-1)?.reason;
 
 describe.skipIf(!enabled)("interop, live: identity-provider.net (ZipIdP) issuer → our receiver", () => {
   beforeAll(async () => {
-    const zip = new Sandbox();
+    zip = new Sandbox();
     const signup = await zip.request("/signup");
     expect((await zip.request("/signup", Sandbox.csrf(signup.html))).status).toBe(302);
-    // Our receiver, in-process; its audience at ZipIdP is its issuer, which ZipIdP never calls.
-    const base = "https://mcp.zipidp-interop.example";
+    // Our receiver, in-process; its audience at ZipIdP is its issuer, which ZipIdP never calls. ZipIdP
+    // lets only one Resource AS, across all sandboxes, use an audience, so each run has its own host.
+    const base = `https://mcp-${crypto.randomUUID().slice(0, 8)}.zipidp-interop.example`;
     const h = await mcpHost({ base, resource: `${base}/mcp`, receiver: { trustedIssuers: [{ issuer: ZIP, jwksUri: `${ZIP}/jwks`, jitProvisioning: { trustEmailVerified: true } }] } });
     const receiverClient = await mcpClient(h);
     const rasId = await zip.create("resource-as", { name: "idjag-interop-receiver", audience: h.issuerUrl, id_jag_signed_response_alg: "RS256", emit_email: "1", email_source: "email" });
@@ -171,7 +171,9 @@ describe.skipIf(!enabled)("interop, live: identity-provider.net (ZipIdP) issuer 
       ["client_secret", agent.client_secret],
       ["token_endpoint_auth_method", "client_secret_basic"],
       ["client_key_source", "paste"],
-      ["redirect_uris", REDIRECT],
+      // One row per redirect URI, each with its own ID token algorithm ("" is the form's "Client default").
+      ["redirect_uris[0][uri]", REDIRECT],
+      ["redirect_uris[0][alg]", ""],
       ["grant_types[]", "authorization_code"],
       ["grant_types[]", "urn:ietf:params:oauth:grant-type:token-exchange"],
       ["grant_types[]", "refresh_token"],
@@ -184,7 +186,7 @@ describe.skipIf(!enabled)("interop, live: identity-provider.net (ZipIdP) issuer 
     w = { zip, h, receiverClient, agent, rasId, agentId, tokens };
   });
   afterAll(async () => {
-    await w?.zip.cleanup();
+    await zip?.cleanup();
   });
 
   it("an ID token → ZipIdP's ID-JAG → our access token; the same ID-JAG again is refused (replay)", async () => {
