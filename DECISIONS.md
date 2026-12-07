@@ -2191,3 +2191,24 @@ the second case of D-088's rule, a narrow override.
 - **Evidence:** the lockfile has one `ws` (8.23.1) and nothing else moved; `pnpm audit` finds nothing at any level;
   the workerd test project, which runs on Miniflare, 659 passed, 77 skipped; the three example Workers' `wrangler
   deploy --dry-run` succeed.
+
+## D-091: 23 more advisories in what npm 12.2.3 bundles, `tar` and `glob`, ignored (2026-12-07)
+
+Published 2026-12-02 to 2026-12-07, all in the release job's npm (`.github/npm-cli`, D-026), which bundles `tar`
+7.5.22 and `glob` 13.0.6 (`inBundle` in that folder's lockfile). npm 12.2.3 is the latest npm and asks for `tar`
+`^7.5.22` and `glob` `^13.0.6`; a bundled dependency comes inside npm's own tarball, so only a newer npm can bring a
+fix. The release job's npm reads only the package tarball the same job has just built (`npm stage publish
+./out/*.tgz`) and matches only patterns we control: the third case of D-088's rule, as in D-089.
+
+- **Raised by Dependabot (#51 to #59), all `tar`:** GHSA-98v3-7xjr-fg83, GHSA-6wwr-g865-f46r, GHSA-72fp-85cc-g945,
+  GHSA-4pf9-5fpx-xmr6, GHSA-3wwj-8j6r-q339, GHSA-jmj2-9c5q-vw73, GHSA-rgjp-p5j7-w36x and GHSA-p96f-8xj2-g85p, fixed in
+  `tar` 8.0.0, and GHSA-ph3c-p786-j4rp, fixed in 7.5.24 (npm 12.2.3 bundles 7.5.22). Dismissed as tolerable risk.
+- **Known to OSV, not raised by Dependabot when this was written:** 13 for `tar` (GHSA-343g-5v7x-x325,
+  GHSA-5qxq-cgm8-6j7r, GHSA-7c32-79xj-j3jp, GHSA-9239-v992-p74f, GHSA-9hmx-4f52-v64x, GHSA-ffhw-4r4q-5cwv,
+  GHSA-gvrf-jx37-rjv5, GHSA-hqgx-p3r3-2cfg, GHSA-mhqm-9wj8-w7r4, GHSA-mpg7-vg3p-wc3m, GHSA-qv2w-fc3h-pm27,
+  GHSA-wpwg-r92p-fjjh, GHSA-xm6h-2993-3ch9; fixed in 8.0.0, one in 8.0.2) and 1 for `glob` (GHSA-c6wh-w8c3-cv3g,
+  fixed in 14.0.6). If Dependabot raises them, they are dismissed the same way.
+- **All 23 go on that folder's OSV list** with the same expiry as the rest (2027-01-06). Dependabot's ignore list for
+  the folder already holds `tar` and `glob`: its security-update jobs for `tar` end with "All updates for tar were
+  ignored".
+- **Evidence:** OSV-Scanner 2.7.1 on `.github/npm-cli/package-lock.json` with that folder's list: "No issues found".
