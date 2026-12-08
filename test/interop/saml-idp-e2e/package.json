@@ -10,7 +10,7 @@
     "better-auth-id-jag": "file:../../..",
     "better-auth-saml-idp": "1.8.1",
     "@xmldom/xmldom": "0.9.12",
-    "jose": "6.2.18"
+    "jose": "6.3.0"
   },
   "pnpm": {
     "overrides": {
