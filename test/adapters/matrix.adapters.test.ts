@@ -39,11 +39,14 @@ async function connect(): Promise<Raw> {
   if (kind.endsWith("mysql")) {
     const mysql = await import("mysql2/promise");
     const name = fresh();
-    const admin = await mysql.createConnection(URL_);
+    // MySQL 8.4 signs in with caching_sha2_password, which needs TLS or the server's public key; from 3.26.0 mysql2 asks
+    // for that key only when told to. This server is a throwaway one on this machine, so nobody is on the path.
+    const allowPublicKeyRetrieval = true;
+    const admin = await mysql.createConnection({ uri: URL_, allowPublicKeyRetrieval });
     await admin.query(`CREATE DATABASE ${name}`);
     const url = new URL(URL_);
     url.pathname = `/${name}`;
-    const pool = mysql.createPool({ uri: url.toString(), connectionLimit: 20, timezone: "Z" });
+    const pool = mysql.createPool({ uri: url.toString(), connectionLimit: 20, timezone: "Z", allowPublicKeyRetrieval });
     return { database: pool, kysely: true, async close() { await pool.end(); await admin.query(`DROP DATABASE IF EXISTS ${name}`); await admin.end(); } };
   }
   if (kind === "mongodb") {
