@@ -2272,3 +2272,14 @@ the package's source didn't need a change.
 - **Evidence:** on MySQL 8.4 (CI's image), the `mysql` and `drizzle-mysql` rows: 7 of 7 each on 3.24.6, 0 of 7 on
   3.26.6 without the option, 7 of 7 with it. Typecheck, lint, `docs:check` and `pnpm audit`. In the lockfile only
   `mysql2` moves, and `sql-escaper` 1.10.5, which it depends on, is added.
+
+## D-095: the `ws` override is gone, Miniflare now depends on the fixed version (2026-12-16)
+
+D-090's override was there because every Miniflare 5 release pinned `ws` at exactly 8.21.0, which
+[GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) affects. Miniflare 5.20261208.1, which
+`wrangler` 4.173.1 and `@cloudflare/vitest-plugin` 1.11.3 use, pins `ws` 8.23.1 itself, so the condition D-090 set for
+removing it is met.
+
+- **Evidence:** the lockfile loses only the override's own line and still has one `ws` (8.23.1); `pnpm audit` finds
+  nothing at any level. Typecheck, lint, `docs:check`, the suite (1264 passed, 210 skipped, the workerd project on
+  Miniflare included), and the three example Workers' `wrangler deploy --dry-run` pass.
