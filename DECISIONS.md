@@ -2212,3 +2212,24 @@ fix. The release job's npm reads only the package tarball the same job has just 
   the folder already holds `tar` and `glob`: its security-update jobs for `tar` end with "All updates for tar were
   ignored".
 - **Evidence:** OSV-Scanner 2.7.1 on `.github/npm-cli/package-lock.json` with that folder's list: "No issues found".
+
+## D-092: development pin 1.7.30 (2026-12-15)
+
+D-048's rule: development pins follow the newest 1.7.x once it is a day old.
+
+- **Change:** every `better-auth` and `@better-auth/*` development pin 1.7.29 → 1.7.30 (published 2026-12-07), and the
+  SAML end-to-end project with them, where the `@better-auth/utils` override moves 0.5.1 → 0.5.2, the version 1.7.30
+  depends on. `better-call` stays 1.4.6. The peer range and CI's floor rows stay on 1.7.16: no Better Auth advisory is
+  newer than 2026-11-03 (checked 2026-12-15). No test or source change was needed.
+- **`fast-xml-parser` 5.12.0 → 5.12.1** comes with `@better-auth/sso` 1.7.30, and fixes GHSA-7cfw-w2rf-f3jc (denial of
+  service in its attribute scanner), which the daily OSV scan reports for the development tree.
+- **1.7.30's changes in what this package builds on:** the jwt plugin gives an EdDSA or ECDSA key stored without an
+  algorithm the key's own one, not the configured one (better-auth/better-auth#13094); `keyAlgorithm`
+  (`src/issuer/subject/id-token.ts`) already did the same for the ID tokens the issuer checks. The JWKS endpoint no
+  longer adds the configured `crv` to RSA keys (better-auth/better-auth#13095). oauth-provider checks the DPoP proof of
+  a rotated refresh token before it revokes the others (better-auth/better-auth#13091).
+- **Evidence:** `pnpm audit` and `pnpm audit --prod --audit-level low` "No known vulnerabilities found"; typecheck,
+  lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example
+  Workers' `wrangler deploy --dry-run`; the suite 1264 passed, 208 skipped (Node and workerd; the database adapter
+  rows run in CI); every `better-auth` and `@better-auth/*` package once in the lockfile, at 1.7.30; the SAML
+  end-to-end project on 1.7.30 with better-auth-saml-idp 1.8.1, 19 passed.
