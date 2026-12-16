@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import m0001 from "../../examples/workers/mcp-server/migrations/0001_init.sql?raw";
 import m0002 from "../../examples/workers/mcp-server/migrations/0002_better_auth_1_8.sql?raw";
 import m0003 from "../../examples/workers/mcp-server/migrations/0003_better_auth_1_8_access_token_format.sql?raw";
+import m0004 from "../../examples/workers/mcp-server/migrations/0004_better_auth_1_8_id_token_alg.sql?raw";
 import { REQUIRE_MCP_AUTH_IN_PROCESS } from "../support/better-auth-version";
 
 const workerd = navigator.userAgent === "Cloudflare-Workers";
@@ -66,7 +67,7 @@ describe.skipIf(!workerd || !REQUIRE_MCP_AUTH_IN_PROCESS)("example MCP server as
     const pair = await generateKeyPair("ES256", { extractable: true });
     idpKey = pair.privateKey;
     idpJwks = { keys: [{ ...(await exportJWK(pair.publicKey)), kid: "idp-1", alg: "ES256", use: "sig" }] };
-    for (const sql of [m0001, m0002, m0003]) for (const stmt of sql.replace(/^--.*$/gm, "").split(/;\s*\n/).map((s: string) => s.trim()).filter(Boolean)) await cf.env.DB.prepare(stmt).run();
+    for (const sql of [m0001, m0002, m0003, m0004]) for (const stmt of sql.replace(/^--.*$/gm, "").split(/;\s*\n/).map((s: string) => s.trim()).filter(Boolean)) await cf.env.DB.prepare(stmt).run();
     worker = (await import("../../examples/workers/mcp-server/src/index")).default as never;
     const { createAuth } = await import("../../examples/workers/mcp-server/src/auth");
     createAuthFor = (e) => createAuth(e as never, MCP);

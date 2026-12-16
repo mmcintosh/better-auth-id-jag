@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Example
+
+- **The example Workers' migrations add `oauthClient.idTokenSignedResponseAlg`**, the column Better Auth
+  1.8.0-beta.13's oauth-provider adds (better-auth/better-auth#13128), in a migration of its own; 1.7 ignores it.
+
 ## [0.9.0] - 2026-11-29
 
 SAML subject tokens need better-auth-saml-idp 1.8.0 or later, and the package is ready for Better Auth 1.8, which the peer range doesn't allow yet: the receiver keeps an agent's act on 1.8, and the issuer accepts its own ID tokens with either form of its issuer.
