@@ -2253,3 +2253,22 @@ the package's source didn't need a change.
 - **Evidence:** on 1.8.0-beta.13, typecheck and the suite, 1278 passed and 196 skipped (Node and workerd); on 1.7.30,
   typecheck, lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the
   suite, 1264 passed and 210 skipped.
+
+## D-094: `mysql2` 3.26.6 in development, and the MySQL adapter tests allow the server's public key (2026-12-15)
+
+`mysql2` is a development dependency here: only the adapter tests (`test/adapters`) connect with it.
+
+- **3.24.6 → 3.26.6.** `mysql2`'s own security advisories published from 2026-11-30 to 2026-12-10 affect 3.24.6, among
+  them GHSA-jxvc-9hcf-fw42 (critical, SQL injection on non-UTF-8 connection charsets, fixed in 3.26.0); the last is
+  fixed in 3.26.5. The tests connect only to the CI job's own MySQL.
+- **`allowPublicKeyRetrieval: true` in the MySQL tests' connections.** From 3.26.0 `mysql2` doesn't ask a server
+  without TLS for its RSA public key unless told to (GHSA-cc6q-ch5m-cffx), and MySQL 8.4 signs in with
+  `caching_sha2_password`, which needs that key or TLS. All 7 tests of both MySQL rows failed without the option. The
+  server is a throwaway container on the same machine, the case the option is for. The version and the option come
+  together, because 3.24.6 doesn't know the option.
+- **Hosts that use MySQL** choose their own `mysql2`. One that moves to 3.26 and connects without TLS gets the same
+  `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` error, and should use TLS or `serverPublicKey` instead of this option.
+- **Left as it is:** `prisma` 7.10.1 pins its own `mysql2` at exactly 3.24.4. Nothing here uses Prisma with MySQL.
+- **Evidence:** on MySQL 8.4 (CI's image), the `mysql` and `drizzle-mysql` rows: 7 of 7 each on 3.24.6, 0 of 7 on
+  3.26.6 without the option, 7 of 7 with it. Typecheck, lint, `docs:check` and `pnpm audit`. In the lockfile only
+  `mysql2` moves, and `sql-escaper` 1.10.5, which it depends on, is added.
