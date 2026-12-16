@@ -2233,3 +2233,23 @@ D-048's rule: development pins follow the newest 1.7.x once it is a day old.
   Workers' `wrangler deploy --dry-run`; the suite 1264 passed, 208 skipped (Node and workerd; the database adapter
   rows run in CI); every `better-auth` and `@better-auth/*` package once in the lockfile, at 1.7.30; the SAML
   end-to-end project on 1.7.30 with better-auth-saml-idp 1.8.1, 19 passed.
+
+## D-093: ready for Better Auth 1.8.0-beta.13: the examples' new column, and a client's own ID token algorithm (2026-12-15)
+
+CI's 1.8 row (not required) failed from 1.8.0-beta.13 on; it passes after this change. Nothing changes on 1.7, and
+the package's source didn't need a change.
+
+- **The examples' column:** 1.8.0-beta.13's oauth-provider adds `oauthClient.idTokenSignedResponseAlg`
+  (better-auth/better-auth#13128) and refuses to start without it. As in D-085, each example Worker gets a migration of
+  its own (enterprise-idp 0005, mcp-server 0004, tester 0008), generated with `examples/workers/schema.mts` on
+  1.8.0-beta.13 with the earlier migrations applied; run again with the new one, it prints nothing more to add. 1.7
+  ignores the column. The four workerd tests that apply the migrations load it.
+- **What the column is for:** a client can choose, with `id_token_signed_response_alg`, which of the jwt plugin's
+  configured algorithms signs its ID tokens. The issuer takes those ID tokens as subject tokens, and already finds the
+  key by `kid` among all the host's keys and its algorithm from that key (`verifyOwnIdToken`,
+  `src/issuer/subject/id-token.ts`). A test covers it on 1.8: an ES256 ID token on an EdDSA issuer is accepted, and the
+  ID-JAG keeps the issuer's own algorithm (`test/issuer/signing-algorithm.test.ts`).
+- **beta.13's other breaking change** is the passkey plugin's, which this package doesn't use.
+- **Evidence:** on 1.8.0-beta.13, typecheck and the suite, 1278 passed and 196 skipped (Node and workerd); on 1.7.30,
+  typecheck, lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the
+  suite, 1264 passed and 210 skipped.
