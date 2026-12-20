@@ -2283,3 +2283,31 @@ removing it is met.
 - **Evidence:** the lockfile loses only the override's own line and still has one `ws` (8.23.1); `pnpm audit` finds
   nothing at any level. Typecheck, lint, `docs:check`, the suite (1264 passed, 210 skipped, the workerd project on
   Miniflare included), and the three example Workers' `wrangler deploy --dry-run` pass.
+
+## D-096: development pin 1.7.31, and `vite` 8.4.4 in the lockfile (2026-12-20)
+
+D-048's rule again: development pins follow the newest 1.7.x once it is a day old. The `vite` advisory is fixed in the
+same change.
+
+- **Better Auth:** every `better-auth` and `@better-auth/*` development pin 1.7.30 → 1.7.31 (published 2026-12-18), and
+  the SAML end-to-end project with them, where the `@better-auth/utils` override moves 0.5.2 → 0.5.3, the version 1.7.31
+  depends on. `better-call` stays 1.4.6. The peer range and CI's floor rows stay on 1.7.16: no Better Auth advisory is
+  newer than 2026-11-03 (checked 2026-12-20). No test or source change was needed.
+- **1.7.31's changes in what this package builds on:** an RSA key stored without an algorithm now counts as RS256 when
+  the jwt plugin is configured for another key type (better-auth/better-auth#13492); `keyAlgorithm`
+  (`src/issuer/subject/id-token.ts`) already did the same for the ID tokens the issuer checks. New RS256 keys are 3072
+  bits unless `modulusLength` is set, and existing keys stay as they are (better-auth/better-auth#13145).
+- **`vite` 8.3.4 → 8.4.4** (published 2026-12-15) for
+  [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) (critical, code execution through a
+  development server exposed to the network, fixed in 8.3.7). `vite` comes only through `vitest`, nothing here exposes
+  its server, and this package ships none of it. Dependabot's update failed ("security_update_not_possible"), and
+  `pnpm update` and a temporary override both left 8.3.4 in place, so the lockfile was edited as in D-047, without an
+  override: `pnpm install --frozen-lockfile` accepts it, `pnpm dedupe --check` has nothing to change, and 8.4.4's
+  integrity matches the registry. `rolldown` moves 1.2.19 → 1.5.1 with it.
+- **`sql-escaper` 1.5.2 → 1.10.5** for the `mysql2` that `prisma` pins: `pnpm dedupe` now gives it the version this
+  repository's own `mysql2` uses. Nothing here uses Prisma with MySQL.
+- **Evidence:** `pnpm audit` and `pnpm audit --prod --audit-level low` "No known vulnerabilities found"; typecheck,
+  lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example
+  Workers' `wrangler deploy --dry-run`; the suite 1264 passed, 210 skipped (Node and workerd; the database adapter
+  rows run in CI); every `better-auth` and `@better-auth/*` package at 1.7.31 only (`@better-auth/utils` at 0.5.3); the
+  SAML end-to-end project on 1.7.31 with better-auth-saml-idp 1.8.1, 19 passed.
