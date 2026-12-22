@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { CryptoKey, JWK, JWTPayload } from "jose";
 import { describe, expect, it } from "vitest";
@@ -165,7 +165,7 @@ describe("verifyIdJag: refuses, each with its reason (S2, S3, S4, S7)", () => {
     expect(["self_issued", "wrong_audience"]).toContain(await reasonOf(verifyIdJag(await sign(k, claims({ aud: ISS })), k.jwks, at())));
   });
 
-  it("an ID-JAG issued to itself (draft -06 §9.4)", async () => {
+  it("an ID-JAG issued to itself (draft -06 section 9.4)", async () => {
     const k = await keyPair("ES256");
     expect(await reasonOf(verifyIdJag(await sign(k, claims({ iss: AUD })), k.jwks, { issuer: AUD, audience: AUD, now: T }))).toBe("self_issued");
   });
@@ -261,8 +261,8 @@ describe("verifyIdJag: refuses, each with its reason (S2, S3, S4, S7)", () => {
 });
 
 describe("parseIdJag: properties (S9)", () => {
-  it("any string is either parsed or refused with a reason, never another error", () => {
-    fc.assert(
+  it("any string is either parsed or refused with a reason, never another error", async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string(), fc.string({ unit: "binary" }), fc.stringMatching(/^[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*$/)), (s) => {
         try {
           parseIdJag(s);
@@ -274,7 +274,7 @@ describe("parseIdJag: properties (S9)", () => {
     );
   });
 
-  it("a valid token with one field changed: refused with a reason, or the result honours every invariant", () => {
+  it("a valid token with one field changed: refused with a reason, or the result honours every invariant", async () => {
     // Valid by default, then one header or claim field replaced by an arbitrary value, so most runs
     // reach the deep checks (a fully random token almost never does).
     const valid = { header: HEADER, payload: claims({ jti: "fixed-jti" }) };
@@ -283,7 +283,7 @@ describe("parseIdJag: properties (S9)", () => {
     const claimField = fc.constantFrom("iss", "sub", "aud", "client_id", "jti", "exp", "iat", "nbf", "scope", "resource", "authorization_details", "act", "cnf", "sub_id", "amr");
     const change = fc.oneof(fc.record({ where: fc.constant("header" as const), field: headerField, value: anyValue }), fc.record({ where: fc.constant("payload" as const), field: claimField, value: anyValue }));
     let parsedCount = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(change, (c) => {
         const header: Record<string, unknown> = { ...valid.header };
         const payload: Record<string, unknown> = { ...valid.payload };
@@ -342,7 +342,7 @@ describe("parseIdJag: properties (S9)", () => {
   });
 });
 
-describe("sub_id in the SAML NameID format (draft -06 §3.2.1)", () => {
+describe("sub_id in the SAML NameID format (draft -06 section 3.2.1)", () => {
   it("parses the draft's example; other formats are not this one; malformed ones are refused", async () => {
     const { parseSamlNameIdSubId } = await import("../../src/core");
     const example = { format: "saml-nameid", issuer: "https://idp.example.com/exk33qwjcwDda7luK346", nameid: "foo@example.com", nameid_format: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress", sp_name_qualifier: "https://resource.example.com/saml/sp" };

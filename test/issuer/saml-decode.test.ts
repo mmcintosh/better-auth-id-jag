@@ -3,7 +3,7 @@
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { IdJagRefusal } from "../../src/core";
 import { assertionExchangeErrorCode, decodeSaml2SubjectToken, getSamlIdpExchange, idJagIssuer, type IdJagIssuerOptions, MAX_ASSERTION_BYTES, MAX_SAML2_TOKEN_LENGTH, resolveIssuerOptions } from "../../src/issuer";
@@ -82,9 +82,9 @@ describe("decodeSaml2SubjectToken (P3-S8)", () => {
     expect(outcome("!".repeat(MAX_SAML2_TOKEN_LENGTH + 1))).toBe(`saml2: longer than ${MAX_SAML2_TOKEN_LENGTH} characters`);
   });
 
-  it("fuzz: any string either decodes or is refused as invalid_subject_token, never anything else", () => {
+  it("fuzz: any string either decodes or is refused as invalid_subject_token, never anything else", async () => {
     const b64ish = fc.string({ unit: fc.constantFrom(..."ABCabc019+/-_= \n%".split("")), maxLength: 64 });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(fc.string({ maxLength: 80 }), b64ish), (s) => {
         const o = outcome(s);
         if (o === "accepted") expect(typeof decodeSaml2SubjectToken(s)).toBe("string");
@@ -93,8 +93,8 @@ describe("decodeSaml2SubjectToken (P3-S8)", () => {
     );
   });
 
-  it("fuzz: any text round-trips through either encoding", () => {
-    fc.assert(
+  it("fuzz: any text round-trips through either encoding", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme", minLength: 1, maxLength: 60 }), (s) => {
         expect(decodeSaml2SubjectToken(samlToken(s))).toBe(s);
         expect(decodeSaml2SubjectToken(samlTokenStd(s))).toBe(s);

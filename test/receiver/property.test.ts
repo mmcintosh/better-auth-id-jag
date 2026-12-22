@@ -1,6 +1,6 @@
 // S9: the receiver's own inbound parsers (the JWKS document, the discovery document, the response
 // around them) never fail with anything but a refusal, whatever an issuer's endpoint returns.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { IdJagRefusal } from "../../src/core";
 import { JwksCache } from "../../src/receiver";
@@ -34,7 +34,7 @@ describe("property: JWKS and discovery documents", () => {
       fc.record({ keys: fc.anything() }).map((v) => JSON.stringify(v)),
     );
     await fc.assert(
-      fc.asyncProperty(body, fc.constantFrom(200, 200, 200, 201, 302, 404, 500), async (text, status) => {
+      fc.property(body, fc.constantFrom(200, 200, 200, 201, 302, 404, 500), async (text, status) => {
         const fetch = async () => new Response(status === 302 ? null : text, { status, ...(status === 302 ? { headers: { location: "https://x.example" } } : {}) });
         const r = await outcome(new JwksCache(fetch, SETTINGS, () => 0).keysFor({ issuer: idp.issuer, jwksUri: idp.jwksUri }, jwk.kid as string));
         expect(["ok", "jwks_unavailable"]).toContain(r);
@@ -51,7 +51,7 @@ describe("property: JWKS and discovery documents", () => {
       fc.record({ issuer: fc.oneof(fc.constant(idp.issuer), fc.string(), fc.webUrl()), jwks_uri: fc.oneof(fc.constant(idp.jwksUri), fc.string(), fc.webUrl()) }).map((v) => JSON.stringify(v)),
     );
     await fc.assert(
-      fc.asyncProperty(doc, async (text) => {
+      fc.property(doc, async (text) => {
         const fetch = async (url: string) => (url === idp.discoveryUri ? new Response(text) : url === idp.jwksUri ? Response.json({ keys: idp.published() }) : new Response("no", { status: 404 }));
         const r = await outcome(new JwksCache(fetch, SETTINGS, () => 0).keysFor({ issuer: idp.issuer, discoveryUri: idp.discoveryUri }, idp.key.kid));
         expect(["ok", "jwks_unavailable"]).toContain(r);
