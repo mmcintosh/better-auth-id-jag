@@ -34,6 +34,8 @@ updates:
       - dependency-name: glob
       - dependency-name: minimatch
       - dependency-name: tar
+      - dependency-name: promzard
+      - dependency-name: postcss-selector-parser
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

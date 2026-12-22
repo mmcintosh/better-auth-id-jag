@@ -2311,3 +2311,21 @@ same change.
   Workers' `wrangler deploy --dry-run`; the suite 1264 passed, 210 skipped (Node and workerd; the database adapter
   rows run in CI); every `better-auth` and `@better-auth/*` package at 1.7.31 only (`@better-auth/utils` at 0.5.3); the
   SAML end-to-end project on 1.7.31 with better-auth-saml-idp 1.8.1, 19 passed.
+
+## D-097: two more advisories in what npm 12.2.3 bundles, `promzard` and `postcss-selector-parser`, ignored (2026-12-22)
+
+Both are in the release job's npm (`.github/npm-cli`, D-026), bundled inside npm's own tarball (`inBundle` in that
+folder's lockfile), so only a newer npm can bring a fix, and 12.2.3 is the latest. The release job runs only two npm
+commands with it, `--version` and `npm stage publish ./out/*.tgz`: the third case of D-088's rule, as in D-091.
+
+- **`promzard` 4.0.0** ([GHSA-fc4x-77cm-c82f](https://github.com/advisories/GHSA-fc4x-77cm-c82f), high): whoever
+  controls the property names of the context it is given can run code. There is no fixed version. npm has it through
+  `init-package-json`, for `npm init`.
+- **`postcss-selector-parser` 7.1.6** ([GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738),
+  medium): a crafted selector keeps the CPU busy; fixed in 7.1.8. npm has it through `@npmcli/query`, for dependency
+  selectors such as those of `npm query`.
+- **Dependabot's alerts #76 and #78** are dismissed as tolerable risk. Both advisories go on that folder's OSV list with
+  the same expiry as the rest (2027-01-06), and both packages on Dependabot's ignore list for the folder: its
+  security update for `postcss-selector-parser` failed with "security_update_not_possible".
+- **Evidence:** OSV-Scanner 2.8.0 on `.github/npm-cli/package-lock.json` with that folder's list: these two before,
+  "No issues found" after.
