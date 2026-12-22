@@ -97,7 +97,7 @@
     "better-auth-scim-provisioning": "1.8.2",
     "drizzle-orm": "0.45.4",
     "esbuild": "0.28.2",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "kysely": "0.29.9",
     "mongodb": "7.10.0",
     "mysql2": "3.26.6",
