@@ -1343,6 +1343,7 @@ packages:
   better-auth-scim-provisioning@1.8.2:
     resolution: {integrity: sha512-NKZ0z91O71pkvCVBwKw4FseTRtOL6g0fIWxh1q870nEYgkgFxBDqcACWUwbGdXZ4ay/8CYj4i5Wl5XnOIjK78Q==}
     engines: {node: '>=22'}
+    deprecated: 'A large backlog at one app could hold up deliveries to the others, deactivations among them, and deleting a user could hang on SQLite with Better Auth 1.7.28 or later; fixed in 1.8.3 and 1.8.4. Install the latest version: npm install better-auth-scim-provisioning'
     hasBin: true
     peerDependencies:
       better-auth: '>=1.7.16 <1.8.0'
