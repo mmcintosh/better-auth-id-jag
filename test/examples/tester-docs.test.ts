@@ -1,5 +1,5 @@
 // docs/test-your-idp.md lists every rule the tester reports, and only those: the rule ids in its tables and in the
-// code (the checker in src/core/check.ts; jwks.fetch and exchange.refresh_subject in the tester's index.ts; the probes
+// code (the checker in src/core/check.ts; jwks.fetch, exchange.no_secret and exchange.refresh_subject in the tester's index.ts; the probes
 // in its probes.ts) must be the same set, so the published list can't drift.
 import { describe, expect, it } from "vitest";
 

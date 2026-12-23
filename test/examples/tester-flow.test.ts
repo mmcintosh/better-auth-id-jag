@@ -31,6 +31,8 @@ const IDP_SECRET = "idp secret+/:%";
 // error-200: refuses what it must with the draft's codes, but with HTTP 200.
 type Mode = "good" | "lax" | "wrong-codes" | "refuse" | "no-store-missing" | "wrong-nonce" | "other-audience" | "resource-normalised" | "no-id-token" | "no-refresh-subject" | "refresh-not-id-jag" | "foreign-key" | "busy" | "error-200" | "access-is-id-token" | "no-exp" | "azp-other" | "huge-id-jag";
 
+type Say = (form: URLSearchParams) => Record<string, unknown>;
+
 describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
   let env: Record<string, unknown> & { DB: Cloudflare.Env["DB"] };
   let worker: { fetch(r: Request, e: unknown, c: unknown): Promise<Response>; scheduled(e: unknown, env: unknown): Promise<void> };
@@ -55,6 +57,8 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     issued: [] as string[],
     /** Per issuer: fields that replace its metadata's. */
     metadata: new Map<string, Record<string, unknown>>(),
+    /** What the IdP says that a test makes up, from the request's form: replaces the answer it would give. */
+    says: {} as { signIn?: Say; exchange?: Say; idJag?: Say; refusal?: Say },
     requests: [] as { grant: string | null; form: URLSearchParams; authorization: string | null; userAgent: string | null }[],
   };
 
@@ -78,9 +82,10 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     idp.requests.push({ grant: form.get("grant_type"), form, authorization, userAgent: request.headers.get("user-agent") });
     if (idp.mode === "busy" && idp.requests.length > 2) return idp.requests.length % 2 ? new Response("slow down", { status: 429 }) : new Response("bad gateway", { status: 502 });
     const exchanging = form.get("grant_type") === "urn:ietf:params:oauth:grant-type:token-exchange";
-    const refuse = (error: string, status = 400) => Response.json({ error: idp.mode === "wrong-codes" ? "invalid_grant" : error }, { status: idp.mode === "wrong-codes" ? 400 : idp.mode === "error-200" ? 200 : status, headers: { "cache-control": "no-store" } });
+    const refuse = (error: string, status = 400) => Response.json({ error: idp.mode === "wrong-codes" ? "invalid_grant" : error, ...idp.says.refusal?.(form) }, { status: idp.mode === "wrong-codes" ? 400 : idp.mode === "error-200" ? 200 : status, headers: { "cache-control": "no-store" } });
     if (!authenticated(form, authorization) && !(exchanging && idp.mode === "lax")) return refuse("invalid_client", 401);
     if (form.get("grant_type") === "authorization_code") {
+      if (idp.says.signIn) return Response.json(idp.says.signIn(form), { status: 400 });
       const issued = idp.codes.get(form.get("code") ?? "");
       idp.codes.delete(form.get("code") ?? "");
       const verifier = form.get("code_verifier") ?? "";
@@ -98,7 +103,7 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
       return Response.json({ access_token: accessToken, token_type: "Bearer", id_token: idToken, ...(refreshToken ? { refresh_token: refreshToken } : {}) }, { headers: { "cache-control": "no-store" } });
     }
     if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:token-exchange") {
-      if (idp.mode === "refuse") return Response.json({ error: "access_denied", error_description: "not assigned" }, { status: 400, headers: { "cache-control": "no-store" } });
+      if (idp.mode === "refuse") return Response.json({ error: "access_denied", error_description: "not assigned", ...idp.says.exchange?.(form) }, { status: 400, headers: { "cache-control": "no-store" } });
       if (idp.mode !== "lax") {
         // What an IdP must check (draft -06 section 4.3.3): one audience it trusts, resources it governs, and a subject
         // token that is an ID token it issued to this client (signed by it, no typ, aud the client).
@@ -119,8 +124,8 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
         }
       }
       const resource = form.get("resource") ?? "";
-      const idJag = await sign({ iss: issuer, sub: "u1", aud: form.get("audience"), client_id: idp.testerClientIds.get(issuer), jti: crypto.randomUUID(), iat: now(), exp: now() + 300, resource: idp.mode === "resource-normalised" ? `${resource}/` : resource, scope: form.get("scope"), email: "u1@idp.example.org", ...(idp.mode === "huge-id-jag" ? { padding: "x".repeat(25_000) } : {}) }, "oauth-id-jag+jwt", idp.mode === "foreign-key" ? otherSigner : undefined);
-      return Response.json({ issued_token_type: "urn:ietf:params:oauth:token-type:id-jag", access_token: idJag, token_type: "N_A", expires_in: 300 }, { headers: idp.mode === "no-store-missing" ? {} : { "cache-control": "no-store" } });
+      const idJag = await sign({ iss: issuer, sub: "u1", aud: form.get("audience"), client_id: idp.testerClientIds.get(issuer), jti: crypto.randomUUID(), iat: now(), exp: now() + 300, resource: idp.mode === "resource-normalised" ? `${resource}/` : resource, scope: form.get("scope"), email: "u1@idp.example.org", ...(idp.mode === "huge-id-jag" ? { padding: "x".repeat(25_000) } : {}), ...idp.says.idJag?.(form) }, "oauth-id-jag+jwt", idp.mode === "foreign-key" ? otherSigner : undefined);
+      return Response.json({ issued_token_type: "urn:ietf:params:oauth:token-type:id-jag", access_token: idJag, token_type: "N_A", expires_in: 300, ...idp.says.exchange?.(form) }, { headers: idp.mode === "no-store-missing" ? {} : { "cache-control": "no-store" } });
     }
     return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
   };
@@ -204,11 +209,13 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     LIMITS.registrationsPerDay = 100;
     LIMITS.registrationsPerIpPerDay = 100;
     LIMITS.registrationsPerAccountPerDay = 100;
+    LIMITS.runsPerRegistrationPerDay = 100;
   }, 60_000);
 
   beforeEach(() => {
     idp.mode = "good";
     idp.requests.length = 0;
+    idp.says = {};
   });
 
   it("a run: sign-in, token exchange, the answer's rules, the redemption; the registration confirmed; nothing of the IdP's kept", async () => {
@@ -316,6 +323,112 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     expect((await rows<{ confirmedAt: number | null }>(`select confirmedAt from testerRegistration where id = ?`, t.registrationId))[0]?.confirmedAt).toBeNull();
     expect(await (await call("/results", { cookie: t.cookie })).text()).toContain("not reached: your IdP issued no ID-JAG");
   });
+
+  /** One run; then its report, its results page, and every table's rows, as text. */
+  const runAndSearch = async (t: { cookie: string; registrationId: string }, o: Record<string, string> = {}) => {
+    const { to } = await start(t, o);
+    if (!to) throw new Error("no link");
+    const back = await callback(t.cookie, { code: signInAtIdp(to), state: to.searchParams.get("state") ?? "" });
+    const tables = (await rows<{ name: string }>(`select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '_cf_%'`)).map((r) => r.name);
+    const saved = JSON.stringify(await Promise.all(tables.map((name) => rows(`select * from "${name}"`))));
+    return { back, saved, page: await (await call("/results", { cookie: t.cookie })).text(), check: await lastCheck(t.registrationId) };
+  };
+  /** Each of a run's secrets, as the IdP has it when it answers the token exchange. */
+  const secretsOf: Record<string, () => string> = {
+    "IdP client's secret": () => IDP_SECRET,
+    "Basic credentials": () => idp.requests[0]?.authorization ?? "none",
+    "ID token": () => idp.issued.at(-1) ?? "none",
+    "access token": () => idp.issued.at(-2) ?? "none",
+    "refresh token": () => [...idp.refreshTokens].at(-1) ?? "none",
+    "PKCE verifier": () => idp.requests[0]?.form.get("code_verifier") ?? "none",
+  };
+
+  it("an IdP that repeats a secret in its refusal: hidden in the report, and nowhere in the database", async () => {
+    const t = await registeredTester("repeater");
+    idp.mode = "refuse";
+    for (const [name, secret] of Object.entries(secretsOf)) for (const member of ["error", "error_description"]) {
+      idp.requests.length = 0;
+      let said = "";
+      idp.says = {
+        exchange: () => {
+          said = secret();
+          return { [member]: `no: ${said}` };
+        },
+      };
+      const { saved, page, check } = await runAndSearch(t, { refresh: "1" });
+      expect(said.length, name).toBeGreaterThan(12);
+      expect(check?.error).toBe("exchange_failed");
+      expect(check?.results, `${name} in ${member}`).toContain("(hidden: it repeats");
+      for (const text of [saved, page]) expect(text.includes(said) || text.includes(said.slice(0, 40)), `${name} in ${member}`).toBe(false);
+    }
+    // Anything else it says is still shown.
+    idp.says = { exchange: () => ({ error_description: "User jane@example.com is not assigned" }) };
+    expect((await runAndSearch(t)).page).toContain("jane@example.com is not assigned");
+  }, 60_000);
+
+  it("an ID-JAG that repeats a secret isn't redeemed: the report says which and where, and no table holds it", async () => {
+    const t = await registeredTester("carrier");
+    const claims: Record<string, (s: string) => Record<string, unknown>> = { jti: (s) => ({ jti: s }), sub: (s) => ({ sub: s }), act: (s) => ({ act: { sub: s } }), scope: (s) => ({ scope: `read ${s}` }), resource: (s) => ({ resource: [`${ORIGIN}/mcp`, s] }) };
+    for (const [claim, make] of Object.entries(claims)) for (const name of ["IdP client's secret", "ID token", "access token"]) {
+      let said = "";
+      idp.says = {
+        idJag: () => {
+          said = secretsOf[name]?.() ?? "";
+          return make(said);
+        },
+      };
+      const { saved, page, check } = await runAndSearch(t, { probes: "1" });
+      expect(check, `${name} in ${claim}`).toMatchObject({ error: "holds_secret", httpStatus: 0, jti: null });
+      const rule = (JSON.parse(check?.results ?? "[]") as { id: string; outcome: string; message: string }[]).find((r) => r.id === "exchange.no_secret");
+      expect(rule?.outcome).toBe("fail");
+      expect(rule?.message).toContain(name);
+      expect(rule?.message).toContain(`its ${claim} claim`);
+      for (const text of [saved, page]) expect(text.includes(said) || text.includes(said.slice(0, 40)), `${name} in ${claim}`).toBe(false);
+      expect(page).toContain("not reached: the ID-JAG repeats a secret from the run");
+      // Pending still: nothing proved the issuer, so no probe was sent.
+      expect(check?.results).toContain("wasn't redeemed, so it couldn't confirm it");
+    }
+    expect((await rows<{ confirmedAt: number | null }>(`select confirmedAt from testerRegistration where id = ?`, t.registrationId))[0]?.confirmedAt).toBeNull();
+    expect(await rows(`select 1 from testerAllowance where key like ?`, `registration:${t.registrationId}:%`)).toEqual([]);
+    // The next good one is redeemed, and confirms.
+    idp.says = {};
+    expect((await runAndSearch(t)).check).toMatchObject({ httpStatus: 200, error: null });
+  }, 60_000);
+
+  it("a secret in the answer beside a good ID-JAG, in a probe's refusal or the refresh token's: hidden, and the run goes on", async () => {
+    const t = await registeredTester("beside");
+    for (const member of ["issued_token_type", "token_type", "expires_in"]) {
+      idp.says = { exchange: () => ({ [member]: `x ${IDP_SECRET}` }) };
+      const { saved, page, check } = await runAndSearch(t);
+      expect(check?.httpStatus, member).toBe(200);
+      expect(outcomes(check)[`exchange.${member}`]).toBe("fail");
+      for (const text of [saved, page]) expect(text, member).not.toContain(IDP_SECRET);
+      expect(page).toContain("(hidden: it repeats");
+    }
+    idp.says = { refusal: () => ({ error: IDP_SECRET }) };
+    idp.mode = "no-refresh-subject";
+    const { saved, page, check } = await runAndSearch(t, { probes: "1", refresh: "1" });
+    expect(check?.httpStatus).toBe(200);
+    for (const text of [saved, page]) expect(text).not.toContain(IDP_SECRET);
+    const quoted = (JSON.parse(check?.results ?? "[]") as { id: string; message: string }[]).filter((r) => r.message.includes("(hidden: it repeats")).map((r) => r.id);
+    expect(quoted).toEqual(expect.arrayContaining([...PROBES.map((p) => p.id), "exchange.refresh_subject"]));
+  }, 60_000);
+
+  it("a run that stops doesn't show a secret the IdP repeats", async () => {
+    const t = await registeredTester("stopper");
+    idp.says = { signIn: (form) => ({ error: "invalid_client", error_description: `${IDP_SECRET} ${form.get("code_verifier")}` }) };
+    const first = await start(t);
+    if (!first.to) throw new Error("no link");
+    const text = await (await callback(t.cookie, { code: signInAtIdp(first.to), state: first.to.searchParams.get("state") ?? "" })).text();
+    expect(text).toContain("(hidden: it repeats");
+    expect(text).not.toContain(IDP_SECRET);
+    for (const params of [{ error: IDP_SECRET }, { error: "access_denied", error_description: IDP_SECRET }, { iss: IDP_SECRET }]) {
+      const { to } = await start(t);
+      const shown = await (await callback(t.cookie, { state: to?.searchParams.get("state") ?? "", ...(params as unknown as Record<string, string>) })).text();
+      expect(shown).toContain("(hidden: it repeats");
+      expect(shown).not.toContain(IDP_SECRET);
+    }
+  }, 60_000);
 
   it("the answer's own rules are reported beside the receiver's decision", async () => {
     const t = await registeredTester("rules");

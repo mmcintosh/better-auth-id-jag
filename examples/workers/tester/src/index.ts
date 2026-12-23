@@ -9,7 +9,7 @@
 // /delete answer. Limits are in LIMITS.
 import { decodeBasicCredentials, encodeBasicCredentials } from "@better-auth/core/oauth2";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
-import { checkExchange, checkIdJag, checkIssuerMetadata, ID_JAG_TOKEN_TYPE, ID_TOKEN_TOKEN_TYPE, JWT_BEARER_GRANT, REFRESH_TOKEN_TOKEN_TYPE, type RuleResult, TOKEN_EXCHANGE_GRANT, TRUSTED_ISSUER_MODEL } from "better-auth-id-jag";
+import { checkIdJag, checkIssuerMetadata, ID_JAG_TOKEN_TYPE, ID_TOKEN_TOKEN_TYPE, JWT_BEARER_GRANT, REFRESH_TOKEN_TOKEN_TYPE, type RuleResult, TOKEN_EXCHANGE_GRANT, TRUSTED_ISSUER_MODEL } from "better-auth-id-jag";
 import { withExecutionContext } from "../../background";
 import { createAuth, type Env, internalKey, providers, SCOPES } from "./auth";
 import { checkPublicHttpsUrl, fetchJsonCapped, oauthMetadataUrl, openIdConfigurationUrl, postFormCapped } from "./guard";
@@ -22,6 +22,7 @@ import { ageBucket, BLOCK_KEY_ID, fingerprint, fingerprintKey, network, weekKeyI
 import { gradeProbe, type ProbeContext, PROBES, skipProbe } from "./probes";
 import { clientAuthMethod } from "./client-auth";
 import { open, seal } from "./seal";
+import { checkExchangeHiding, hideSecret, type RunSecret, secretFinder } from "./secrets";
 import * as store from "./store";
 
 const cache = new Map<string, ReturnType<typeof createAuth>>();
@@ -531,9 +532,10 @@ async function resultsPage(request: Request, env: Env, origin: string): Promise<
  * Refusals the tester makes itself, before the receiver decides: the page shows these, not the receiver's.
  * exchange_failed: a run of the whole flow in which the IdP issued no ID-JAG, so nothing reached the receiver.
  * not_redeemed: a run whose ID-JAG the tester's own limits kept from the receiver; too_large: one too large for the
- * tester's token endpoint; client_refused: one the tester's own client for the registration couldn't redeem.
+ * tester's token endpoint; client_refused: one the tester's own client for the registration couldn't redeem;
+ * holds_secret: one that repeats a secret from the run, which the tester doesn't redeem.
  */
-const TESTER_REFUSALS = new Set(["not_confirmed", "issuer_taken", "confirming", "exchange_failed", "not_redeemed", "too_large", "client_refused"]);
+const TESTER_REFUSALS = new Set(["not_confirmed", "issuer_taken", "confirming", "exchange_failed", "not_redeemed", "too_large", "client_refused", "holds_secret"]);
 
 /** Why a run's ID-JAG didn't reach the receiver, from the tester's token endpoint's answer (null: no client to use). */
 async function notRedeemed(response: Response | null): Promise<"not_redeemed" | "too_large" | "client_refused"> {
@@ -710,7 +712,7 @@ const runStopped = (text: string, status = 400) => message("The run stopped", te
  * "Run the whole flow", step 2: the IdP sends the browser back with a code. The tester exchanges it for an ID token
  * (verified: issuer, audience, nonce, signature), asks the IdP for an ID-JAG by token exchange (draft -06 section
  * 4.3), checks the answer (checkExchange), and redeems the ID-JAG here as a pasted one is. The IdP's tokens are never
- * stored or shown; the report and the ID-JAG's jti are, as for any check.
+ * stored, nor quoted where the IdP repeats them (secrets.ts); the report and the ID-JAG's jti are, as for any check.
  */
 async function flowCallback(request: Request, env: Env, origin: string, url: URL): Promise<Response> {
   const s = await session(env, origin, request);
@@ -721,16 +723,21 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   if (!flow || flow.userId !== s.user.id) return runStopped(`This sign-in isn't one the tester started for you, or it took longer than ${LIMITS.runMinutes} minutes. Start a run again from your results.`);
   const reg = await activeRegistrationOf(env, flow.registrationId, s.user.id, now);
   if (!reg) return runStopped("This run's registration has ended.", 404);
-  // RFC 9207: an iss on the way back must be the registered issuer (a mix-up with another IdP otherwise).
-  const iss = url.searchParams.get("iss");
-  if (iss !== null && iss !== reg.issuer) return runStopped(`Your IdP's answer names another issuer (iss ${idpText(iss)}), not ${reg.issuer} (RFC 9207).`);
-  const error = url.searchParams.get("error");
-  const described = url.searchParams.get("error_description");
-  if (error !== null) return runStopped(`Your IdP's sign-in answered error ${idpText(error, 64)}${described !== null ? ` (${idpText(described)})` : ""}.`);
-  const code = url.searchParams.get("code");
-  if (!code) return runStopped("Your IdP's sign-in came back without a code.");
   const secret = await open(env.BETTER_AUTH_SECRET, flow.idpSecretEnc);
   const verifier = await open(env.BETTER_AUTH_SECRET, flow.verifierEnc);
+  // What the IdP says is quoted with the run's secrets hidden: these two, then the sign-in's tokens as well.
+  const sent: RunSecret[] = [{ name: "your IdP client's secret", value: secret, base64: true }, { name: "the run's PKCE verifier", value: verifier }];
+  const expected = [reg.issuer, `${origin}/api/auth`, `${origin}/mcp`, flow.scope, flow.idpClientId, ...(reg.clientId ? [reg.clientId] : [])];
+  let find = secretFinder(sent, expected);
+  const hide = (v: string) => String(hideSecret(v, find));
+  // RFC 9207: an iss on the way back must be the registered issuer (a mix-up with another IdP otherwise).
+  const iss = url.searchParams.get("iss");
+  if (iss !== null && iss !== reg.issuer) return runStopped(`Your IdP's answer names another issuer (iss ${idpText(hide(iss))}), not ${reg.issuer} (RFC 9207).`);
+  const error = url.searchParams.get("error");
+  const described = url.searchParams.get("error_description");
+  if (error !== null) return runStopped(`Your IdP's sign-in answered error ${idpText(hide(error), 64)}${described !== null ? ` (${idpText(hide(described))})` : ""}.`);
+  const code = url.searchParams.get("code");
+  if (!code) return runStopped("Your IdP's sign-in came back without a code.");
   if (!secret || !verifier) return runStopped("This run can't be continued here. Start it again.", 409);
   const userAgent = { "user-agent": `idjag-tester (${origin})` };
 
@@ -739,7 +746,8 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   const signIn = await postFormCapped(fetch, flow.tokenEndpoint, codeForm, { ...userAgent, ...idpClientAuth(flow, secret, codeForm) });
   if (!signIn.ok) return runStopped(`Your IdP's token endpoint ${signIn.why}.`, 502);
   const signedIn = isObject(signIn.json) ? signIn.json : {};
-  if (signIn.status !== 200 || typeof signedIn.id_token !== "string") return runStopped(`Your IdP gave no ID token for the sign-in's code: HTTP ${signIn.status}${typeof signedIn.error === "string" ? `, error ${idpText(signedIn.error, 64)}` : ""}${typeof signedIn.error_description === "string" ? ` (${idpText(signedIn.error_description)})` : ""}. ${codeExchangeAdvice(signIn.status, signedIn.error, flow.authMethod, origin)}`);
+  find = secretFinder([...sent, { name: "the run's ID token", value: signedIn.id_token }, { name: "the run's access token", value: signedIn.access_token }, { name: "the run's refresh token", value: signedIn.refresh_token }], expected);
+  if (signIn.status !== 200 || typeof signedIn.id_token !== "string") return runStopped(`Your IdP gave no ID token for the sign-in's code: HTTP ${signIn.status}${typeof signedIn.error === "string" ? `, error ${idpText(hide(signedIn.error), 64)}` : ""}${typeof signedIn.error_description === "string" ? ` (${idpText(hide(signedIn.error_description))})` : ""}. ${codeExchangeAdvice(signIn.status, signedIn.error, flow.authMethod, origin)}`);
   const idToken = signedIn.id_token;
   const fresh = await fetchJsonCapped(fetch, reg.jwksUri);
   let keys: unknown = fresh.ok ? fresh.json : null;
@@ -765,22 +773,24 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   const exchangeForm = new URLSearchParams({ grant_type: TOKEN_EXCHANGE_GRANT, requested_token_type: ID_JAG_TOKEN_TYPE, audience: `${origin}/api/auth`, resource, scope: flow.scope, subject_token: idToken, subject_token_type: ID_TOKEN_TOKEN_TYPE });
   const exchange = await postFormCapped(fetch, flow.tokenEndpoint, exchangeForm, { ...userAgent, ...idpClientAuth(flow, secret, exchangeForm) });
   if (!exchange.ok) return runStopped(`Your IdP's token endpoint ${exchange.why} to the token exchange.`, 502);
-  const report = checkExchange({ status: exchange.status, contentType: exchange.contentType, cacheControl: exchange.cacheControl, body: exchange.json, requestedScope: flow.scope, requestedResources: [resource] });
+  const { report, held } = checkExchangeHiding({ status: exchange.status, contentType: exchange.contentType, cacheControl: exchange.cacheControl, body: exchange.json, requestedScope: flow.scope, requestedResources: [resource] }, find);
   console.log(JSON.stringify({ event: "tester.flow_exchanged", id: reg.id, issued: report.idJag !== null }));
 
   // The redemption first, while the ID-JAG is fresh: its report (under checkId) gets the exchange's rules first.
   const checkId = newId();
-  const redeemed = report.idJag ? await redeemWithOwnClient(request, env, origin, reg, report.idJag, report.results, checkId) : null;
+  // An ID-JAG that repeats one of the run's secrets isn't redeemed: the receiver would keep it in its own records.
+  const redeemed = report.idJag && !held ? await redeemWithOwnClient(request, env, origin, reg, report.idJag, report.results, checkId) : null;
 
   // Then the refusal probes, if asked for: one at a time, each a token exchange with one thing wrong. Only after an
   // ID-JAG was issued for the correct request (a refusal proves nothing from an IdP that refuses everything) and only
   // for a confirmed registration, one whose issuer signed an ID-JAG here, so that they go only to an IdP the tester
   // runs (D-076).
   const later: RuleResult[] = [];
+  if (held) later.push({ id: "exchange.no_secret", level: "POLICY", cite: "this tester", outcome: "fail", message: `The ID-JAG repeats ${held.name} (in ${held.where}), so the tester didn't redeem it or check its own rules. Whoever receives an ID-JAG can read it and may keep it: no secret or token belongs in one.` });
   if (flow.probes === 1) {
     const confirmed = !!(await store.byId(env.DB, reg.id))?.confirmedAt;
     if (!report.idJag) later.push(...PROBES.map((p) => skipProbe(p, "your IdP issued no ID-JAG for the correct request, so a refusal here would prove nothing")));
-    else if (!confirmed) later.push(...PROBES.map((p) => skipProbe(p, "the probes need a confirmed registration, and this one isn't: an ID-JAG signed with a key from your issuer's published JWKS confirms it")));
+    else if (!confirmed) later.push(...PROBES.map((p) => skipProbe(p, "the probes need a confirmed registration, and this one isn't: " + (held ? "the run's ID-JAG wasn't redeemed, so it couldn't confirm it" : "an ID-JAG signed with a key from your issuer's published JWKS confirms it"))));
     else {
       const context: ProbeContext = { audience: `${origin}/api/auth`, resource, scope: flow.scope, idToken, accessToken: typeof signedIn.access_token === "string" ? signedIn.access_token : undefined, idJag: report.idJag, untrustedAudience: `${origin}/probe/never-trusted`, foreignResource: "https://example.com/not-the-tester" };
       for (const probe of PROBES) {
@@ -790,7 +800,7 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
           continue;
         }
         const answer = await postFormCapped(fetch, flow.tokenEndpoint, probeForm, probe.anonymous ? userAgent : { ...userAgent, ...idpClientAuth(flow, secret, probeForm) });
-        later.push(gradeProbe(probe, answer.ok ? { ok: true, status: answer.status, json: answer.json } : answer));
+        later.push(gradeProbe(probe, answer.ok ? { ok: true, status: answer.status, json: answer.json } : answer, hide));
       }
     }
   }
@@ -806,8 +816,8 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
       const body = answer.ok && isObject(answer.json) ? answer.json : {};
       if (!answer.ok) later.push(r("skip", `Not graded: your IdP's token endpoint ${answer.why}.`));
       else if (answer.status === 200 && body.issued_token_type === ID_JAG_TOKEN_TYPE && typeof body.access_token === "string") later.push(r("info", "Supported: your IdP issued an ID-JAG for a refresh token as the subject."));
-      else if (answer.status === 200) later.push(r("info", `Not supported as asked: HTTP 200, but issued_token_type is ${idpText(JSON.stringify(body.issued_token_type ?? null), 100)}, not an ID-JAG.`));
-      else later.push(r("info", `Not supported: refused${typeof body.error === "string" ? ` with ${JSON.stringify(body.error.slice(0, 64))}` : ` (HTTP ${answer.status})`}. Allowed: an IdP MAY accept refresh tokens as the subject.`));
+      else if (answer.status === 200) later.push(r("info", `Not supported as asked: HTTP 200, but issued_token_type is ${idpText(JSON.stringify(hideSecret(body.issued_token_type ?? null, find)), 100)}, not an ID-JAG.`));
+      else later.push(r("info", `Not supported: refused${typeof body.error === "string" ? ` with ${JSON.stringify(hide(body.error).slice(0, 64))}` : ` (HTTP ${answer.status})`}. Allowed: an IdP MAY accept refresh tokens as the subject.`));
     }
   }
 
@@ -821,7 +831,7 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   } else {
     // Nothing reached the receiver: the IdP issued no ID-JAG, or the tester's token endpoint answered before (its
     // limits, the request's size, or the registration's own client).
-    await store.insertCheck(env.DB, { id: checkId, registrationId: reg.id, at: now, jti: null, httpStatus: 0, error: report.idJag ? await notRedeemed(redeemed) : "exchange_failed", results: JSON.stringify([...report.results, ...later]), checkedAgainst: CHECKED_AGAINST });
+    await store.insertCheck(env.DB, { id: checkId, registrationId: reg.id, at: now, jti: null, httpStatus: 0, error: held ? "holds_secret" : report.idJag ? await notRedeemed(redeemed) : "exchange_failed", results: JSON.stringify([...report.results, ...later]), checkedAgainst: CHECKED_AGAINST });
   }
   const limited = redeemed ? await limitedBy(redeemed) : null;
   if (limited) return message("Not redeemed", `${limited} Your IdP's answers are on your results page.`, redeemed?.status ?? 429);

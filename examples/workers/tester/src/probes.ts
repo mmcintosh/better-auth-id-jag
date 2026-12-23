@@ -89,8 +89,8 @@ export type ProbeAnswer = { ok: true; status: number; json: unknown } | { ok: fa
 /** A probe not sent, and why. */
 export const skipProbe = (probe: Probe, why: string): RuleResult => ({ id: probe.id, level: probe.level, cite: probe.cite, outcome: "skip", message: `Not sent: ${why}.` });
 
-/** Grades one probe's answer. Never throws. */
-export function gradeProbe(probe: Probe, answer: ProbeAnswer): RuleResult {
+/** Grades one probe's answer. `hide` gives a value as the report may quote it; the grade is the real answer's. Never throws. */
+export function gradeProbe(probe: Probe, answer: ProbeAnswer, hide: (value: string) => string = (v) => v): RuleResult {
   const r = (outcome: RuleResult["outcome"], message: string): RuleResult => ({ id: probe.id, level: probe.level, cite: probe.cite, outcome, message });
   if (!answer.ok) return r("skip", `Not graded: your IdP's token endpoint ${answer.why}.`);
   // Rate limited, or a server error (the IdP's, or a gateway's): not an answer to what was wrong with the request.
@@ -103,6 +103,6 @@ export function gradeProbe(probe: Probe, answer: ProbeAnswer): RuleResult {
   if (ok && (error === null || typeof body.access_token === "string")) return r(probe.accepted, `Your IdP accepted a token exchange with ${probe.wrong} (HTTP ${answer.status}): it ${probe.accepted === "fail" ? "must" : "should"} refuse it, with ${probe.expected}.`);
   const wrongStatus = ok ? ` with HTTP ${answer.status}, where an error answer is HTTP 400 (401 for invalid_client, RFC 6749 section 5.2)` : "";
   if (error === probe.expected) return ok ? r("warn", `Refused with ${probe.expected}, but${wrongStatus} (${probe.wrong}).`) : r("pass", `Refused with ${probe.expected}, as the draft says (${probe.wrong}).`);
-  const got = error ? `error ${JSON.stringify(error)}${wrongStatus}` : `HTTP ${answer.status} without an OAuth error`;
+  const got = error ? `error ${JSON.stringify(hide(body.error as string).slice(0, 64))}${wrongStatus}` : `HTTP ${answer.status} without an OAuth error`;
   return probe.codeRequired ? r("fail", `Refused, but with ${got}: the draft names ${probe.expected} for ${probe.wrong}.`) : r("warn", `Refused, with ${got}; the draft profiles ${probe.expected} for ${probe.wrong} (any OAuth error code MAY be returned, section 4.3.4.3).`);
 }

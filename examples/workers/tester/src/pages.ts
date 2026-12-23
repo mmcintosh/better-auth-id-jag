@@ -107,7 +107,7 @@ const checkForm = (registrationId: string) => `<form method="post" action="/chec
  */
 const runForm = (origin: string, registrationId: string, clientId: string) => `<form method="post" action="/flow/start" id="run">
 <input type="hidden" name="registration" value="${esc(registrationId)}">
-<p>The tester plays the client, as an AI agent would: it sends you to your IdP to sign in, asks your IdP for an ID-JAG, checks your IdP's answer, and redeems the ID-JAG here. Your IdP's ID token, access token and refresh token are never stored or shown. <a href="/help#run">Step-by-step help</a>.</p>
+<p>The tester plays the client, as an AI agent would: it sends you to your IdP to sign in, asks your IdP for an ID-JAG, checks your IdP's answer, and redeems the ID-JAG here. Your IdP's ID token, access token and refresh token are never stored. If your IdP repeats one of them, or your client's secret, in an answer, the report hides it. <a href="/help#run">Step-by-step help</a>.</p>
 <p><strong>Step 1. At your IdP, create a client for the tester</strong>${helpLink("run-client", "a client at your IdP")} (an "application" in most admin consoles), with:</p>
 <table><tr><td>Redirect URI</td><td>${copyable(`${origin}/flow/callback`)}</td></tr>
 <tr><td>Grant types</td><td>authorization code (scope <code>openid</code>, PKCE S256) and token exchange (<code>urn:ietf:params:oauth:grant-type:token-exchange</code>)</td></tr>
@@ -133,6 +133,7 @@ export function continueToIdp(to: string, host: string, minutes: number, authNot
 const NOT_REACHED: Record<string, string> = {
   not_redeemed: "the tester's limits kept the ID-JAG back",
   too_large: "the ID-JAG is too large for the tester's token endpoint",
+  holds_secret: "the ID-JAG repeats a secret from the run; the report says which",
   client_refused: "the tester's own client for this registration couldn't redeem it; register again",
 };
 
