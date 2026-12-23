@@ -53,7 +53,7 @@ describe("tester: finding a run's secrets", () => {
 
   it("a token made from the user's id: the id isn't a secret, the token is", () => {
     const sub = "8f14e45f-ceea-467f-9575-1d2f3a4b5c6d";
-    const opaque = `${sub}.kT93hXv0LqPz`;
+    const opaque = `${sub}.kT93hXv0LqPz-kT93hXv0LqPz`;
     const token = { name: "the access token", value: opaque, token: true };
     const find = secretFinder([client, token], [], unsigned({ sub }));
     expect(secretInIdJag(unsigned({ sub }), find)).toBeNull();
@@ -69,19 +69,40 @@ describe("tester: finding a run's secrets", () => {
     const random = "abcabcabcabdabdabdab";
     const opaque = `${email}.${random}`;
     const find = secretFinder([{ name: "the refresh token", value: opaque, token: true }], [], unsigned({ sub: "u1" }));
-    for (const claims of [{ email }, { sub: email.toUpperCase() }, { act: { sub: email } }, { sub_id: { format: "email", email } }]) expect(secretInIdJag(unsigned(claims), find), JSON.stringify(claims)).toBeNull();
+    for (const claims of [{ email }, { sub: email.toUpperCase() }, { act: { sub: email } }, { sub_id: { format: "email", email } }, { preferred_username: email }]) expect(secretInIdJag(unsigned(claims), find), JSON.stringify(claims)).toBeNull();
     for (const claims of [{ email: opaque }, { email, jti: random }, { email: opaque.slice(0, -4) }, { email, act: { sub: opaque } }, { sub: random.slice(2) }]) expect(secretInIdJag(unsigned(claims), find)?.name, JSON.stringify(claims)).toBe("the refresh token");
   });
 
+  it("a user's id that is nearly all of a token is still that token, whichever claims it is in", () => {
+    const random = "abcabcabcabdabdabdababcabcabcabdabdabdab";
+    const token = (value: string) => ({ name: "the refresh token", value, token: true });
+    expect(secretInIdJag(unsigned({ sub: random }), secretFinder([token(`r.${random}`)]))?.name).toBe("the refresh token");
+    const two = [random.slice(0, 20), "xyzxyzxyzxywxywxywxy"];
+    expect(secretInIdJag(unsigned({ sub: two[0], email: two[1] }), secretFinder([token(two.join("."))]))?.name).toBe("the refresh token");
+    // The same for a claim of the ID token: with 15 characters more, too little of the token is unknown; with 16, enough.
+    for (const [more, found] of [["-1234567890abcd", "the refresh token"], ["-1234567890abcde", null]] as const) {
+      const find = secretFinder([token(random + more)], [], unsigned({ sid: random }));
+      expect(find(`Session ${random} has ended`)).toBe(found);
+      expect(find(random + more)).toBe("the refresh token");
+    }
+  });
+
+  it("a token inside text that looks like a JWT is found, and one with two dots isn't taken for a JWT", () => {
+    const value = "abcabcabcabdabdabdab";
+    const find = secretFinder([{ name: "the access token", value, token: true }]);
+    for (const text of [`${value}.expired1.0123456789abcdef0`, `prefix12.${value}.0123456789abcdef0`]) expect(find(text)).toBe("the access token");
+    expect(secretFinder([{ name: "the access token", value: `${value}.12345678.x`, token: true }])(value)).toBe("the access token");
+  });
+
   it("a JWT's signature or claims used as the user's id are still part of a token", () => {
-    const access = unsigned({ jti: "0123456789abcdef0123456789" }).replace("AAAA", "Zx9".repeat(12));
+    const access = unsigned({ jti: "0123456789abcdef0123456789" }, { alg: "RS256" }).replace("AAAA", "Zx9".repeat(12));
     const find = secretFinder([{ name: "the access token", value: access, token: true }]);
     for (const piece of access.split(".").slice(1)) expect(secretInIdJag(unsigned({ sub: piece }), find)?.name).toBe("the access token");
   });
 
-  it("an ID token's claim that holds another token without its header, or in other letters, doesn't make it known", () => {
-    const access = unsigned({ jti: "0123456789abcdef0123456789" }).replace("AAAA", "Zx9".repeat(12));
-    for (const note of [access.slice(access.indexOf(".") + 1), access.toUpperCase()]) expect(secretFinder([{ name: "the access token", value: access, token: true }], [], unsigned({ note }))(note)).toBe("the access token");
+  it("an ID token's claim that holds another token without its header, in other letters, or only its signature, doesn't make it known", () => {
+    const access = unsigned({ jti: "0123456789abcdef0123456789" }, { alg: "RS256" }).replace("AAAA", "Zx9".repeat(12));
+    for (const note of [access.slice(access.indexOf(".") + 1), access.toUpperCase(), access.slice(access.lastIndexOf(".") + 1)]) expect(secretFinder([{ name: "the access token", value: access, token: true }], [], unsigned({ note }))(note)).toBe("the access token");
   });
 
   it("standard sign-in methods in amr and acr aren't secrets", () => {

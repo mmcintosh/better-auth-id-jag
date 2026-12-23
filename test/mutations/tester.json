@@ -831,8 +831,8 @@
  {
   "name": "secrets: the user's id counts as part of a token",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "...lower(claimValues(idToken)).filter(",
-  "b": "...[].filter(",
+  "a": "const claims = lower(claimValues(idToken));",
+  "b": "const claims: string[] = [];",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
@@ -840,17 +840,8 @@
  {
   "name": "secrets: a claim that holds a token makes it known",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "!own.some((t) => v.includes(t))",
-  "b": "true",
-  "paths": [
-   "test/examples/tester-secrets.test.ts"
-  ]
- },
- {
-  "name": "secrets: a token's header counts in that",
-  "file": "examples/workers/tester/src/secrets.ts",
-  "a": "typeof t.value === \"string\" ? ownPart(t.value) : \"\"",
-  "b": "String(t.value)",
+  "a": "isJwt(value) || unknown < RUN",
+  "b": "isJwt(value)",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
@@ -858,8 +849,8 @@
  {
   "name": "secrets: a user claim only the ID-JAG has counts",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "[...known, ...ids]",
-  "b": "known",
+  "a": "...lower(userIds).filter(",
+  "b": "...lower([]).filter(",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
@@ -874,19 +865,37 @@
   ]
  },
  {
-  "name": "secrets: a whole token taken for the user's id",
+  "name": "secrets: a JWT's signature taken for the user's id",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "value === \"\" || value === token",
-  "b": "value === \"\"",
+  "a": "isJwt(value) || unknown < RUN",
+  "b": "unknown < RUN",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
  },
  {
-  "name": "secrets: a JWT's signature taken for the user's id",
+  "name": "secrets: 15 unknown characters of a token are enough",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "opaque.some((t) => isPieceOf",
-  "b": "own.some((t) => isPieceOf",
+  "a": "unknown < RUN)",
+  "b": "unknown < RUN - 1)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: an opaque token not looked for inside a JWT",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "countRuns(form.toLowerCase(), opaqueRuns, known, hits);",
+  "b": "countRuns(form.replace(JWT, \" \").toLowerCase(), opaqueRuns, known, hits);",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: any token with two dots taken for a JWT",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "&& typeof decodePart(parts[0] ?? \"\").alg === \"string\"",
+  "b": "",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
@@ -903,8 +912,8 @@
  {
   "name": "secrets: another token from the IdP counts",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "(signedByRun(signature) ? jwt : \" \")",
-  "b": "jwt",
+  "a": "(signedByRun(signature) ? whole : \" \")",
+  "b": "whole",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]

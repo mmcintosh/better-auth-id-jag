@@ -53,20 +53,25 @@ const urlDecoded = (text: string) =>
 /** A whole JWT in text: its three parts. It starts only where a run of these characters does, or long text takes seconds. */
 const JWT = /(?<![\w-])[\w-]{8,}\.([\w-]{8,})\.([\w-]{16,})/g;
 
+/** Whether a token is a JWT, signed (three parts) or encrypted (five), and not text that only has as many dots. */
+function isJwt(token: string): boolean {
+  const parts = token.split(".");
+  return (parts.length === 3 || parts.length === 5) && typeof decodePart(parts[0] ?? "").alg === "string";
+}
+
 /**
- * What identifies a token. Of a JWT, its claims and signature: the header is the same in every token signed with that
- * key. Of any other token, all of it.
+ * What identifies a token. Of a JWT, all but its header, which is the same in every token signed with that key. Of any
+ * other token, all of it.
  */
-const ownPart = (token: string) => (/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) ? token.slice(token.indexOf(".") + 1) : token);
+const ownPart = (token: string) => (isJwt(token) ? token.slice(token.indexOf(".") + 1) : token);
 
 /** The text values of a token's claims, such as the user's id: a token may be made from one, and it is no secret. */
 function claimValues(token: unknown): string[] {
   return typeof token === "string" ? Object.values(decodePart(token.split(".")[1] ?? "")).filter((v): v is string => typeof v === "string") : [];
 }
 
-/** Whether value is a whole piece of token, between its ends or punctuation, but not all of it: an id it was made from. */
+/** Whether value is a whole piece of token, between its ends or punctuation, as an id it was made from is. */
 function isPieceOf(token: string, value: string): boolean {
-  if (value === "" || value === token) return false;
   const wordAt = (i: number) => /[a-z0-9]/i.test(token.charAt(i));
   for (let at = token.indexOf(value); at !== -1; at = token.indexOf(value, at + 1)) if (!wordAt(at - 1) && !wordAt(at + value.length)) return true;
   return false;
@@ -117,33 +122,64 @@ function countRuns(text: string, runs: Runs, known: readonly string[], hits: Map
 }
 
 /**
+ * The values that may be left out of a search for tokens, because what they share with a token is no secret: it can be
+ * made from the user's id. Not when that would leave under RUN characters of the token unknown, and never a part of a JWT.
+ */
+function harmless(values: readonly string[], tokens: readonly RunSecret[]): string[] {
+  let left = [...values];
+  for (const { value } of tokens) {
+    if (typeof value !== "string") continue;
+    const own = value.toLowerCase();
+    if (own.length < MIN_SECRET_CHARS) continue;
+    const size = Math.min(RUN, own.length);
+    const runsOf = (text: string) => Array.from({ length: Math.max(0, text.length - size + 1) }, (_, i) => text.slice(i, i + size));
+    const ownRuns = new Set(runsOf(own));
+    const sharing = new Set(left.filter((v) => runsOf(v).some((run) => ownRuns.has(run))));
+    if (sharing.size === 0) continue;
+    const shared = new Set([...sharing].flatMap(runsOf));
+    let unknown = 0;
+    let end = 0;
+    for (let i = 0; i < own.length; i++) {
+      if (shared.has(own.slice(i, i + size))) end = i + size;
+      if (i >= end) unknown++;
+    }
+    if (isJwt(value) || unknown < RUN) left = left.filter((v) => !sharing.has(v));
+  }
+  return left;
+}
+
+/**
  * Finds the run's secrets in text: a whole one or a long part of one, in any letter case, as it is, URL-encoded, or
  * (where asked) in base64. Of several, the one that most of the text is from. What stands inside a known value isn't a
- * secret: `expected`, what the tester itself asked for, and for a token, the ID token's own claims (`idToken`).
+ * secret: `expected`, what the tester itself asked for, and for a token, who the user is (`harmless`), from the claims
+ * of the ID token (`idToken`) and of the ID-JAG that is searched (`userIds`).
  */
 export function secretFinder(secrets: readonly RunSecret[], expected: readonly string[] = [], idToken?: unknown): FindSecret {
   const tokens = secrets.filter((s) => s.token);
-  const tokenRuns = indexRuns(tokens);
+  const jwt = (s: RunSecret) => typeof s.value === "string" && isJwt(s.value);
+  const jwtRuns = indexRuns(tokens.filter(jwt));
+  const opaqueRuns = indexRuns(tokens.filter((s) => !jwt(s)));
   const otherRuns = indexRuns(secrets.filter((s) => !s.token));
   const lower = (values: readonly string[]) => [...new Set(values.map((v) => v.toLowerCase()))].filter((v) => v.length >= MIN_SECRET_CHARS);
   const asked = lower(expected);
-  const own = lower(tokens.map((t) => (typeof t.value === "string" ? ownPart(t.value) : "")));
-  // A JWT isn't made from a user's id as text: a piece of one is its claims or signature.
-  const opaque = own.filter((t) => tokens.some((s) => String(s.value).toLowerCase() === t));
-  // A claim that holds a whole token isn't a known value: that would hide the token from the search.
-  const known = [...asked, ...lower(claimValues(idToken)).filter((v) => !own.some((t) => v.includes(t)))];
+  const claims = lower(claimValues(idToken));
+  const knownWith = (userIds: readonly string[]) => [...asked, ...harmless([...claims, ...lower(userIds).filter((v) => tokens.some((t) => typeof t.value === "string" && isPieceOf(t.value.toLowerCase(), v)))], tokens)];
+  const knownFor = new WeakMap<readonly string[], string[]>();
+  const noUserIds: readonly string[] = [];
   const signedByRun = (signature: string) => {
     const hits = new Map<string, number>();
-    countRuns(signature.toLowerCase(), tokenRuns, [], hits);
+    countRuns(signature.toLowerCase(), jwtRuns, [], hits);
     return hits.size > 0;
   };
-  return (text, userIds = []) => {
-    const ids = lower(userIds).filter((v) => opaque.some((t) => isPieceOf(t, v)));
+  return (text, userIds = noUserIds) => {
+    const known = knownFor.get(userIds) ?? knownWith(userIds);
+    knownFor.set(userIds, known);
     const hits = new Map<string, number>();
     for (const form of new Set([text, urlDecoded(text), urlDecoded(text.replace(/\+/g, " "))])) {
       countRuns(form.toLowerCase(), otherRuns, asked, hits);
+      countRuns(form.toLowerCase(), opaqueRuns, known, hits);
       // Another whole JWT from the same IdP can begin its claims as the run's do: its signature says it isn't one.
-      countRuns(form.replace(JWT, (jwt: string, _claims: string, signature: string) => (signedByRun(signature) ? jwt : " ")).toLowerCase(), tokenRuns, [...known, ...ids], hits);
+      countRuns(form.replace(JWT, (whole: string, _claims: string, signature: string) => (signedByRun(signature) ? whole : " ")).toLowerCase(), jwtRuns, known, hits);
     }
     return [...hits].reduce<[string, number] | null>((most, hit) => (most && most[1] >= hit[1] ? most : hit), null)?.[0] ?? null;
   };
@@ -178,7 +214,7 @@ const NAMED = new Set(["typ", "alg", "kid", "x5t", "x5t#S256", "crit", "iss", "s
 const NEVER_KEPT = new Set(["acr", "amr"]);
 
 /** The claims that say who the user is. An IdP can make an opaque token from one, such as "<email>.<random text>". */
-const USER_IDS = ["sub", "email", "aud_sub", "tenant", "sub_id", "act"];
+const USER_IDS = ["sub", "email", "aud_sub", "tenant", "sub_id", "act", "preferred_username", "upn", "unique_name", "name", "nickname", "phone_number", "oid", "tid", "sid"];
 /** Where sub_id (RFC 9493) and act hold theirs. */
 const USER_ID_MEMBERS = ["sub", "email", "id", "uri"];
 
