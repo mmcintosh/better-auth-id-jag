@@ -831,8 +831,8 @@
  {
   "name": "secrets: the user's id counts as part of a token",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "...claimValues(idToken).filter(",
-  "b": "...[\"\"].filter(",
+  "a": "...lower(claimValues(idToken)).filter(",
+  "b": "...[].filter(",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]
@@ -840,8 +840,62 @@
  {
   "name": "secrets: a claim that holds a token makes it known",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "!tokens.some((t) => typeof t.value === \"string\" && t.value !== \"\" && v.includes(t.value))",
+  "a": "!own.some((t) => v.includes(t))",
   "b": "true",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a token's header counts in that",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "typeof t.value === \"string\" ? ownPart(t.value) : \"\"",
+  "b": "String(t.value)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a user claim only the ID-JAG has counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "[...known, ...ids]",
+  "b": "known",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: any piece of a token taken for the user's id",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "if (!wordAt(at - 1) && !wordAt(at + value.length)) return true",
+  "b": "return true",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a whole token taken for the user's id",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "value === \"\" || value === token",
+  "b": "value === \"\"",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a JWT's signature taken for the user's id",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "opaque.some((t) => isPieceOf",
+  "b": "own.some((t) => isPieceOf",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a claim's own name not searched",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "NAMED.has(member) ? null : find(member)",
+  "b": "null",
   "paths": [
    "test/examples/tester-secrets.test.ts"
   ]

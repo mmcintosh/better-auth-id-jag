@@ -19,8 +19,8 @@ export interface RunSecret {
   token?: boolean;
 }
 
-/** The name of the secret that text holds, or null. */
-export type FindSecret = (text: string) => string | null;
+/** The name of the secret that text holds, or null. `userIds`: values that say who the user is (`userIdsIn`). */
+export type FindSecret = (text: string, userIds?: readonly string[]) => string | null;
 
 /** RFC 6749 section 2.3.1: how a client id and secret are encoded before HTTP Basic. */
 const formEncoded = (s: string) => new URLSearchParams({ s }).toString().slice(2);
@@ -62,6 +62,14 @@ const ownPart = (token: string) => (/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) ? tok
 /** The text values of a token's claims, such as the user's id: a token may be made from one, and it is no secret. */
 function claimValues(token: unknown): string[] {
   return typeof token === "string" ? Object.values(decodePart(token.split(".")[1] ?? "")).filter((v): v is string => typeof v === "string") : [];
+}
+
+/** Whether value is a whole piece of token, between its ends or punctuation, but not all of it: an id it was made from. */
+function isPieceOf(token: string, value: string): boolean {
+  if (value === "" || value === token) return false;
+  const wordAt = (i: number) => /[a-z0-9]/i.test(token.charAt(i));
+  for (let at = token.indexOf(value); at !== -1; at = token.indexOf(value, at + 1)) if (!wordAt(at - 1) && !wordAt(at + value.length)) return true;
+  return false;
 }
 
 type Runs = Map<number, Map<string, string[]>>;
@@ -119,31 +127,35 @@ export function secretFinder(secrets: readonly RunSecret[], expected: readonly s
   const otherRuns = indexRuns(secrets.filter((s) => !s.token));
   const lower = (values: readonly string[]) => [...new Set(values.map((v) => v.toLowerCase()))].filter((v) => v.length >= MIN_SECRET_CHARS);
   const asked = lower(expected);
+  const own = lower(tokens.map((t) => (typeof t.value === "string" ? ownPart(t.value) : "")));
+  // A JWT isn't made from a user's id as text: a piece of one is its claims or signature.
+  const opaque = own.filter((t) => tokens.some((s) => String(s.value).toLowerCase() === t));
   // A claim that holds a whole token isn't a known value: that would hide the token from the search.
-  const known = lower([...expected, ...claimValues(idToken).filter((v) => !tokens.some((t) => typeof t.value === "string" && t.value !== "" && v.includes(t.value)))]);
+  const known = [...asked, ...lower(claimValues(idToken)).filter((v) => !own.some((t) => v.includes(t)))];
   const signedByRun = (signature: string) => {
     const hits = new Map<string, number>();
     countRuns(signature.toLowerCase(), tokenRuns, [], hits);
     return hits.size > 0;
   };
-  return (text) => {
+  return (text, userIds = []) => {
+    const ids = lower(userIds).filter((v) => opaque.some((t) => isPieceOf(t, v)));
     const hits = new Map<string, number>();
     for (const form of new Set([text, urlDecoded(text), urlDecoded(text.replace(/\+/g, " "))])) {
       countRuns(form.toLowerCase(), otherRuns, asked, hits);
       // Another whole JWT from the same IdP can begin its claims as the run's do: its signature says it isn't one.
-      countRuns(form.replace(JWT, (jwt: string, _claims: string, signature: string) => (signedByRun(signature) ? jwt : " ")).toLowerCase(), tokenRuns, known, hits);
+      countRuns(form.replace(JWT, (jwt: string, _claims: string, signature: string) => (signedByRun(signature) ? jwt : " ")).toLowerCase(), tokenRuns, [...known, ...ids], hits);
     }
     return [...hits].reduce<[string, number] | null>((most, hit) => (most && most[1] >= hit[1] ? most : hit), null)?.[0] ?? null;
   };
 }
 
 /** The secret in a JSON value: in any string, number or member name, however deep. A loop, so depth can't stop it. */
-function secretIn(value: unknown, find: FindSecret): string | null {
+function secretIn(value: unknown, find: FindSecret, userIds?: readonly string[]): string | null {
   const left = [value];
   while (left.length > 0) {
     const v = left.pop();
     if (typeof v === "string" || typeof v === "number") {
-      const name = find(String(v));
+      const name = find(String(v), userIds);
       if (name !== null) return name;
     } else if (Array.isArray(v)) for (const x of v) left.push(x);
     else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) left.push(k, x);
@@ -165,6 +177,19 @@ const NAMED = new Set(["typ", "alg", "kid", "x5t", "x5t#S256", "crit", "iss", "s
 /** Claims with a few standard values, which no rule quotes and the receiver doesn't keep: "password" is one of them. */
 const NEVER_KEPT = new Set(["acr", "amr"]);
 
+/** The claims that say who the user is. An IdP can make an opaque token from one, such as "<email>.<random text>". */
+const USER_IDS = ["sub", "email", "aud_sub", "tenant", "sub_id", "act"];
+/** Where sub_id (RFC 9493) and act hold theirs. */
+const USER_ID_MEMBERS = ["sub", "email", "id", "uri"];
+
+function userIdsIn(claims: Record<string, unknown>): string[] {
+  const values = USER_IDS.flatMap((k) => {
+    const v = claims[k];
+    return typeof v === "object" && v !== null ? USER_ID_MEMBERS.map((m) => (v as Record<string, unknown>)[m]) : [v];
+  });
+  return values.filter((v): v is string => typeof v === "string");
+}
+
 /** A part of a JWT, read as leniently as the checker reads it (decodePart in src/core/check.ts). */
 function decodePart(part: string): Record<string, unknown> {
   try {
@@ -179,15 +204,16 @@ function decodePart(part: string): Record<string, unknown> {
 /**
  * Where an ID-JAG holds one of the run's secrets, and which, or null. Its decoded header and claims are searched, not
  * the token: two tokens from one IdP often begin with the same characters, so the token itself would seem to hold
- * part of the ID token.
+ * part of the ID token. An IdP that answers with the ID token itself gets the ID-JAG's own rules, which say what is wrong.
  */
 export function secretInIdJag(idJag: string, find: FindSecret): { where: string; name: string } | null {
   const parts = idJag.split(".");
   if (parts.length !== 3) return null;
+  const userIds = userIdsIn(decodePart(parts[1] ?? ""));
   for (const [kind, part] of [["header parameter", parts[0]], ["claim", parts[1]]] as const) {
     for (const [member, value] of Object.entries(decodePart(part ?? ""))) {
       if (NEVER_KEPT.has(member)) continue;
-      const name = secretIn(value, find);
+      const name = (NAMED.has(member) ? null : find(member)) ?? secretIn(value, find, userIds);
       if (name !== null) return { where: NAMED.has(member) ? `its ${member} ${kind}` : `a ${kind} of its own`, name };
     }
   }

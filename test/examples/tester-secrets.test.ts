@@ -57,10 +57,31 @@ describe("tester: finding a run's secrets", () => {
     const token = { name: "the access token", value: opaque, token: true };
     const find = secretFinder([client, token], [], unsigned({ sub }));
     expect(secretInIdJag(unsigned({ sub }), find)).toBeNull();
+    expect(find(`User ${sub} is not assigned to this app`)).toBeNull();
     expect(secretInIdJag(unsigned({ sub: opaque }), find)).toEqual({ where: "its sub claim", name: "the access token" });
     // The client's secret is one wherever it is, even if the ID token holds it too; so is a token in a claim.
     expect(secretFinder([client], [], unsigned({ sub: SECRET }))(SECRET)).toBe(client.name);
     expect(secretFinder([token], [], unsigned({ note: opaque }))(opaque)).toBe("the access token");
+  });
+
+  it("a token made from a user claim only the ID-JAG has: the claim isn't a secret, the token and its other parts are", () => {
+    const email = "jane.doe@example.org";
+    const random = "abcabcabcabdabdabdab";
+    const opaque = `${email}.${random}`;
+    const find = secretFinder([{ name: "the refresh token", value: opaque, token: true }], [], unsigned({ sub: "u1" }));
+    for (const claims of [{ email }, { sub: email.toUpperCase() }, { act: { sub: email } }, { sub_id: { format: "email", email } }]) expect(secretInIdJag(unsigned(claims), find), JSON.stringify(claims)).toBeNull();
+    for (const claims of [{ email: opaque }, { email, jti: random }, { email: opaque.slice(0, -4) }, { email, act: { sub: opaque } }, { sub: random.slice(2) }]) expect(secretInIdJag(unsigned(claims), find)?.name, JSON.stringify(claims)).toBe("the refresh token");
+  });
+
+  it("a JWT's signature or claims used as the user's id are still part of a token", () => {
+    const access = unsigned({ jti: "0123456789abcdef0123456789" }).replace("AAAA", "Zx9".repeat(12));
+    const find = secretFinder([{ name: "the access token", value: access, token: true }]);
+    for (const piece of access.split(".").slice(1)) expect(secretInIdJag(unsigned({ sub: piece }), find)?.name).toBe("the access token");
+  });
+
+  it("an ID token's claim that holds another token without its header, or in other letters, doesn't make it known", () => {
+    const access = unsigned({ jti: "0123456789abcdef0123456789" }).replace("AAAA", "Zx9".repeat(12));
+    for (const note of [access.slice(access.indexOf(".") + 1), access.toUpperCase()]) expect(secretFinder([{ name: "the access token", value: access, token: true }], [], unsigned({ note }))(note)).toBe("the access token");
   });
 
   it("standard sign-in methods in amr and acr aren't secrets", () => {
@@ -110,7 +131,8 @@ describe("tester: finding a run's secrets", () => {
     const find = secretFinder([client]);
     expect(secretInIdJag(unsigned({ jti: SECRET }), find)?.where).toBe("its jti claim");
     expect(secretInIdJag(unsigned({}, { kid: SECRET }), find)?.where).toBe("its kid header parameter");
-    expect(secretInIdJag(unsigned({ [SECRET]: SECRET }), find)?.where).toBe("a claim of its own");
+    expect(secretInIdJag(unsigned({ [SECRET]: 1 }), find)?.where).toBe("a claim of its own");
+    expect(secretInIdJag(unsigned({}, { [SECRET]: 1 }), find)?.where).toBe("a header parameter of its own");
     // Standard base64, which jose refuses and the checker reads (and would quote).
     const standard = `${btoa("{}")}.${btoa(JSON.stringify({ scope: `${SECRET}>>>???` }))}.AAAA`;
     expect(standard).toMatch(/[+/]/);

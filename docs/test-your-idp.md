@@ -265,7 +265,8 @@ Reports quote parts of your IdP's answers and ID-JAGs, such as error description
 receiver's records keep each ID-JAG's id, issuer, subject (`sub`), audience, scopes and actor, and why it was refused.
 These can include a test user's details, such as an email address used as `sub`. If a value repeats your IdP client's
 secret or a token from the run, the tester hides it, or doesn't redeem the ID-JAG. It can miss a piece shorter than 16
-characters, a secret shorter than 8, or one that was altered (`examples/workers/tester/src/secrets.ts`).
+characters, a piece of a token used as the user's id, a secret shorter than 8, or one that was altered
+(`examples/workers/tester/src/secrets.ts`).
 
 **About a run of the whole flow, until your IdP sends you back, and at most 15 minutes:** your IdP client's secret
 and the run's PKCE verifier, both encrypted the same way; your IdP client's id, the token endpoint, the scope, the

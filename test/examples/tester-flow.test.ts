@@ -396,6 +396,25 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     expect((await runAndSearch(t)).check).toMatchObject({ httpStatus: 200, error: null });
   }, 60_000);
 
+  it("an IdP that answers with one of the run's tokens as the ID-JAG is told so by the usual rules, and no table holds the token", async () => {
+    const t = await registeredTester("echo");
+    for (const name of ["ID token", "access token"]) {
+      let said = "";
+      idp.says = {
+        exchange: () => {
+          said = secretsOf[name]?.() ?? "";
+          return { access_token: said };
+        },
+      };
+      const { saved, page, check } = await runAndSearch(t);
+      expect(said.length, name).toBeGreaterThan(16);
+      expect(Object.values(outcomes(check)), name).toContain("fail");
+      expect(check?.error, name).not.toBe("holds_secret");
+      for (const text of [saved, page]) expect(text.includes(said) || text.includes(said.slice(0, 40)) || text.includes(said.slice(-20)), name).toBe(false);
+      if (name === "ID token") expect(outcomes(check)["header.typ"]).toBe("fail");
+    }
+  }, 60_000);
+
   it("a secret in the answer beside a good ID-JAG, in a probe's refusal or the refresh token's: hidden, and the run goes on", async () => {
     const t = await registeredTester("beside");
     for (const member of ["issued_token_type", "token_type", "expires_in"]) {
