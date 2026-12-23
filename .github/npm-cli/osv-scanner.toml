@@ -144,3 +144,13 @@ reason = "tar, bundled inside npm (release job only); updated only by a newer np
 id = "GHSA-xm6h-2993-3ch9"
 ignoreUntil = 2027-01-06T00:00:00Z
 reason = "tar, bundled inside npm (release job only); updated only by a newer npm"
+
+[[IgnoredVulns]]
+id = "GHSA-fc4x-77cm-c82f"
+ignoreUntil = 2027-01-06T00:00:00Z
+reason = "promzard, bundled inside npm (release job only); updated only by a newer npm"
+
+[[IgnoredVulns]]
+id = "GHSA-67xj-gfww-g738"
+ignoreUntil = 2027-01-06T00:00:00Z
+reason = "postcss-selector-parser, bundled inside npm (release job only); updated only by a newer npm"
