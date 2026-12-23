@@ -15,6 +15,8 @@ export interface RunSecret {
   value: unknown;
   /** Also look for it in base64, which is how an HTTP Basic header holds the client's secret. */
   base64?: boolean;
+  /** One of the sign-in's tokens. */
+  token?: boolean;
 }
 
 /** The name of the secret that text holds, or null. */
@@ -48,33 +50,90 @@ const urlDecoded = (text: string) =>
     }
   });
 
+/** A whole JWT in text: its three parts. It starts only where a run of these characters does, or long text takes seconds. */
+const JWT = /(?<![\w-])[\w-]{8,}\.([\w-]{8,})\.([\w-]{16,})/g;
+
 /**
- * Finds the run's secrets in text: a whole one or a long part of one, in any letter case, as it is, URL-encoded, or
- * (where asked) in base64. Text that is exactly one of `expected`, the values the tester itself asked for, holds none.
+ * What identifies a token. Of a JWT, its claims and signature: the header is the same in every token signed with that
+ * key. Of any other token, all of it.
  */
-export function secretFinder(secrets: readonly RunSecret[], expected: readonly string[] = []): FindSecret {
-  const bySize = new Map<number, Map<string, string>>();
-  for (const { name, value, base64 } of secrets) {
+const ownPart = (token: string) => (/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token) ? token.slice(token.indexOf(".") + 1) : token);
+
+/** The text values of a token's claims, such as the user's id: a token may be made from one, and it is no secret. */
+function claimValues(token: unknown): string[] {
+  return typeof token === "string" ? Object.values(decodePart(token.split(".")[1] ?? "")).filter((v): v is string => typeof v === "string") : [];
+}
+
+type Runs = Map<number, Map<string, string[]>>;
+
+function indexRuns(secrets: readonly RunSecret[]): Runs {
+  const bySize: Runs = new Map();
+  for (const { name, value, base64, token } of secrets) {
     if (typeof value !== "string" || value.trim().length < MIN_SECRET_CHARS) continue;
-    const plain = [value, formEncoded(value)];
+    const own = token ? ownPart(value) : value;
+    const plain = [own, formEncoded(own)];
     for (const form of new Set([...plain, ...(base64 ? plain.flatMap(base64Forms) : [])].map((f) => f.toLowerCase()))) {
       const size = Math.min(RUN, form.length);
-      const runs = bySize.get(size) ?? new Map<string, string>();
-      for (let i = 0; i + size <= form.length; i++) if (!runs.has(form.slice(i, i + size))) runs.set(form.slice(i, i + size), name);
+      const runs = bySize.get(size) ?? new Map<string, string[]>();
+      for (let i = 0; i + size <= form.length; i++) {
+        const run = form.slice(i, i + size);
+        const names = runs.get(run);
+        if (!names) runs.set(run, [name]);
+        else if (!names.includes(name)) names.push(name);
+      }
       bySize.set(size, runs);
     }
   }
-  return (text) => {
-    if (expected.includes(text)) return null;
-    for (const form of new Set([text, urlDecoded(text), urlDecoded(text.replace(/\+/g, " "))].map((t) => t.toLowerCase()))) {
-      for (const [size, runs] of bySize) {
-        for (let i = 0; i + size <= form.length; i++) {
-          const name = runs.get(form.slice(i, i + size));
-          if (name !== undefined) return name;
-        }
-      }
+  return bySize;
+}
+
+/** For each position in text, how far a known value that starts there or before it reaches. */
+function knownReach(text: string, known: readonly string[]): Uint32Array {
+  const reach = new Uint32Array(text.length);
+  for (const v of known) for (let at = text.indexOf(v); at !== -1; at = text.indexOf(v, at + 1)) reach[at] = Math.max(reach[at] ?? 0, at + v.length);
+  for (let i = 1; i < reach.length; i++) reach[i] = Math.max(reach[i] ?? 0, reach[i - 1] ?? 0);
+  return reach;
+}
+
+/** Counts, for each secret, the runs of it in text that aren't inside one of the known values. */
+function countRuns(text: string, runs: Runs, known: readonly string[], hits: Map<string, number>): void {
+  let reach: Uint32Array | undefined;
+  for (const [size, names] of runs) {
+    for (let i = 0; i + size <= text.length; i++) {
+      const found = names.get(text.slice(i, i + size));
+      if (!found) continue;
+      reach ??= knownReach(text, known);
+      if ((reach[i] ?? 0) < i + size) for (const name of found) hits.set(name, (hits.get(name) ?? 0) + 1);
     }
-    return null;
+  }
+}
+
+/**
+ * Finds the run's secrets in text: a whole one or a long part of one, in any letter case, as it is, URL-encoded, or
+ * (where asked) in base64. Of several, the one that most of the text is from. What stands inside a known value isn't a
+ * secret: `expected`, what the tester itself asked for, and for a token, the ID token's own claims (`idToken`).
+ */
+export function secretFinder(secrets: readonly RunSecret[], expected: readonly string[] = [], idToken?: unknown): FindSecret {
+  const tokens = secrets.filter((s) => s.token);
+  const tokenRuns = indexRuns(tokens);
+  const otherRuns = indexRuns(secrets.filter((s) => !s.token));
+  const lower = (values: readonly string[]) => [...new Set(values.map((v) => v.toLowerCase()))].filter((v) => v.length >= MIN_SECRET_CHARS);
+  const asked = lower(expected);
+  // A claim that holds a whole token isn't a known value: that would hide the token from the search.
+  const known = lower([...expected, ...claimValues(idToken).filter((v) => !tokens.some((t) => typeof t.value === "string" && t.value !== "" && v.includes(t.value)))]);
+  const signedByRun = (signature: string) => {
+    const hits = new Map<string, number>();
+    countRuns(signature.toLowerCase(), tokenRuns, [], hits);
+    return hits.size > 0;
+  };
+  return (text) => {
+    const hits = new Map<string, number>();
+    for (const form of new Set([text, urlDecoded(text), urlDecoded(text.replace(/\+/g, " "))])) {
+      countRuns(form.toLowerCase(), otherRuns, asked, hits);
+      // Another whole JWT from the same IdP can begin its claims as the run's do: its signature says it isn't one.
+      countRuns(form.replace(JWT, (jwt: string, _claims: string, signature: string) => (signedByRun(signature) ? jwt : " ")).toLowerCase(), tokenRuns, known, hits);
+    }
+    return [...hits].reduce<[string, number] | null>((most, hit) => (most && most[1] >= hit[1] ? most : hit), null)?.[0] ?? null;
   };
 }
 
@@ -103,6 +162,9 @@ export function hideSecret(value: unknown, find: FindSecret): unknown {
 /** The header parameters and claims a report may name; any other name is the IdP's own text. */
 const NAMED = new Set(["typ", "alg", "kid", "x5t", "x5t#S256", "crit", "iss", "sub", "aud", "client_id", "jti", "exp", "iat", "nbf", "resource", "scope", "act", "sub_id", "aud_sub", "email", "tenant", "cnf", "authorization_details", "auth_time", "acr", "amr"]);
 
+/** Claims with a few standard values, which no rule quotes and the receiver doesn't keep: "password" is one of them. */
+const NEVER_KEPT = new Set(["acr", "amr"]);
+
 /** A part of a JWT, read as leniently as the checker reads it (decodePart in src/core/check.ts). */
 function decodePart(part: string): Record<string, unknown> {
   try {
@@ -124,6 +186,7 @@ export function secretInIdJag(idJag: string, find: FindSecret): { where: string;
   if (parts.length !== 3) return null;
   for (const [kind, part] of [["header parameter", parts[0]], ["claim", parts[1]]] as const) {
     for (const [member, value] of Object.entries(decodePart(part ?? ""))) {
+      if (NEVER_KEPT.has(member)) continue;
       const name = secretIn(value, find);
       if (name !== null) return { where: NAMED.has(member) ? `its ${member} ${kind}` : `a ${kind} of its own`, name };
     }
@@ -131,8 +194,12 @@ export function secretInIdJag(idJag: string, find: FindSecret): { where: string;
   return null;
 }
 
-/** The answer's members a rule quotes. Never the tokens: they are read, and not quoted. */
-const QUOTED = ["error", "error_description", "issued_token_type", "token_type", "scope", "expires_in"] as const;
+/**
+ * The answer's members a rule quotes: these whatever their type, and these only when they are text (another type is a
+ * failure of its own, reported without the value). Never the tokens: they are read, and not quoted.
+ */
+const QUOTED = ["issued_token_type", "token_type", "expires_in"];
+const QUOTED_TEXT = ["error", "error_description", "scope"];
 /** The rules that quote the ID-JAG's own claims beside the answer. */
 const QUOTES_ID_JAG = ["exchange.scope", "exchange.resource_echo"];
 
@@ -145,7 +212,10 @@ export function checkExchangeHiding(input: ExchangeCheckInput, find: FindSecret)
   const held = real.idJag === null ? null : secretInIdJag(real.idJag, find);
   const hide = (v: unknown) => hideSecret(v, find);
   const body = typeof input.body === "object" && input.body !== null && !Array.isArray(input.body) ? { ...(input.body as Record<string, unknown>) } : input.body;
-  if (typeof body === "object" && body !== null) for (const k of QUOTED) if (Object.hasOwn(body, k)) (body as Record<string, unknown>)[k] = hide((body as Record<string, unknown>)[k]);
+  if (typeof body === "object" && body !== null) {
+    const members = body as Record<string, unknown>;
+    for (const k of [...QUOTED, ...QUOTED_TEXT.filter((t) => typeof members[t] === "string")]) if (Object.hasOwn(members, k)) members[k] = hide(members[k]);
+  }
   const copy = checkExchange({ ...input, contentType: hide(input.contentType) as string | null, cacheControl: hide(input.cacheControl) as string | null, body });
   const results = real.results.map((r) => {
     if (held && QUOTES_ID_JAG.includes(r.id)) return { ...r, message: `The details are hidden: the ID-JAG repeats ${held.name}.` };

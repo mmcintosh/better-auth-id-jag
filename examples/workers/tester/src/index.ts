@@ -725,6 +725,7 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   if (!reg) return runStopped("This run's registration has ended.", 404);
   const secret = await open(env.BETTER_AUTH_SECRET, flow.idpSecretEnc);
   const verifier = await open(env.BETTER_AUTH_SECRET, flow.verifierEnc);
+  if (!secret || !verifier) return runStopped("This run can't be continued here. Start it again.", 409);
   // What the IdP says is quoted with the run's secrets hidden: these two, then the sign-in's tokens as well.
   const sent: RunSecret[] = [{ name: "your IdP client's secret", value: secret, base64: true }, { name: "the run's PKCE verifier", value: verifier }];
   const expected = [reg.issuer, `${origin}/api/auth`, `${origin}/mcp`, flow.scope, flow.idpClientId, ...(reg.clientId ? [reg.clientId] : [])];
@@ -738,7 +739,6 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   if (error !== null) return runStopped(`Your IdP's sign-in answered error ${idpText(hide(error), 64)}${described !== null ? ` (${idpText(hide(described))})` : ""}.`);
   const code = url.searchParams.get("code");
   if (!code) return runStopped("Your IdP's sign-in came back without a code.");
-  if (!secret || !verifier) return runStopped("This run can't be continued here. Start it again.", 409);
   const userAgent = { "user-agent": `idjag-tester (${origin})` };
 
   // The sign-in: the code for an ID token (OpenID Connect Core section 3.1.3). A precondition, not one of the rules.
@@ -746,7 +746,7 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
   const signIn = await postFormCapped(fetch, flow.tokenEndpoint, codeForm, { ...userAgent, ...idpClientAuth(flow, secret, codeForm) });
   if (!signIn.ok) return runStopped(`Your IdP's token endpoint ${signIn.why}.`, 502);
   const signedIn = isObject(signIn.json) ? signIn.json : {};
-  find = secretFinder([...sent, { name: "the run's ID token", value: signedIn.id_token }, { name: "the run's access token", value: signedIn.access_token }, { name: "the run's refresh token", value: signedIn.refresh_token }], expected);
+  find = secretFinder([...sent, { name: "the run's ID token", value: signedIn.id_token, token: true }, { name: "the run's access token", value: signedIn.access_token, token: true }, { name: "the run's refresh token", value: signedIn.refresh_token, token: true }], expected, signedIn.id_token);
   if (signIn.status !== 200 || typeof signedIn.id_token !== "string") return runStopped(`Your IdP gave no ID token for the sign-in's code: HTTP ${signIn.status}${typeof signedIn.error === "string" ? `, error ${idpText(hide(signedIn.error), 64)}` : ""}${typeof signedIn.error_description === "string" ? ` (${idpText(hide(signedIn.error_description))})` : ""}. ${codeExchangeAdvice(signIn.status, signedIn.error, flow.authMethod, origin)}`);
   const idToken = signedIn.id_token;
   const fresh = await fetchJsonCapped(fetch, reg.jwksUri);
@@ -765,7 +765,7 @@ async function flowCallback(request: Request, env: Env, origin: string, url: URL
     // With several audiences, azp names the client it was issued to; when present, it must be this one.
     if ((payload.azp !== undefined || (Array.isArray(payload.aud) && payload.aud.length > 1)) && payload.azp !== flow.idpClientId) return runStopped("Your IdP's ID token has several audiences without your IdP client as azp, or another client as azp (OpenID Connect Core section 3.1.3.7).");
   } catch (e) {
-    return runStopped(`Your IdP's ID token didn't verify (OpenID Connect Core section 3.1.3.7): ${e instanceof Error ? e.message : "invalid"}. It must be signed with a key from your JWKS, with your issuer as iss and your IdP client as aud.`);
+    return runStopped(`Your IdP's ID token didn't verify (OpenID Connect Core section 3.1.3.7): ${e instanceof Error ? idpText(hide(e.message)) : "invalid"}. It must be signed with a key from your JWKS, with your issuer as iss and your IdP client as aud.`);
   }
 
   // The token exchange (draft -06 section 4.3), and the rules for its answer.

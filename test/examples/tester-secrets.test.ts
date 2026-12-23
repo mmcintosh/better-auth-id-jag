@@ -23,18 +23,50 @@ describe("tester: finding a run's secrets", () => {
     expect(find(SECRET.slice(0, 15))).toBeNull();
   });
 
-  it("leaves other text alone: ordinary messages, the client id in base64, and what the tester itself asked for", () => {
+  it("searches the longest answer the tester reads without a long wait", () => {
+    const find = secretFinder([{ name: "t", value: `${"ab".repeat(40)}c`, token: true }], ["ab".repeat(10)]);
+    const started = Date.now();
+    expect(find("x1".repeat(32_768))).toBeNull();
+    expect(find("ab".repeat(32_768))).toBeNull();
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+
+  it("leaves other text alone: ordinary messages, and the client id in base64", () => {
     const find = secretFinder([client, { name: "the ID token", value: undefined }]);
     for (const text of ["", "The client secret is invalid", "User jane@example.com is not assigned to this app", btoa("idp-client-with-a-long-id:"), "100% sure %zz"]) expect(find(text), text).toBeNull();
-    const same = secretFinder([{ name: "s", value: "https://idp.example.org" }], ["https://idp.example.org"]);
-    expect(same("https://idp.example.org")).toBeNull();
-    expect(same("not https://idp.example.org")).toBe("s");
   });
 
   it("a secret of 8 characters is found whole; a shorter one isn't looked for", () => {
     expect(secretFinder([{ name: "s", value: "hunter22" }])("wrong: hunter22!")).toBe("s");
     expect(secretFinder([{ name: "s", value: "hunter22" }])("wrong: hunter2")).toBeNull();
     expect(secretFinder([{ name: "s", value: "test", base64: true }])("test-user@example.com")).toBeNull();
+  });
+
+  it("a known value isn't a secret where it stands alone, and a secret that begins with it is still found", () => {
+    const find = secretFinder([{ name: "the client's secret", value: "my-company-app-prod-secret" }], ["my-company-app-prod"]);
+    expect(find("Client my-company-app-prod may not use token exchange")).toBeNull();
+    expect(find("Client my-company-app-prod sent my-company-app-prod-secret")).toBe("the client's secret");
+    const short = secretFinder([{ name: "s", value: "tester-app" }], ["my-tester-app"]);
+    expect(short("Client my-tester-app isn't allowed")).toBeNull();
+    expect(short("Client my-tester-app sent tester-app")).toBe("s");
+  });
+
+  it("a token made from the user's id: the id isn't a secret, the token is", () => {
+    const sub = "8f14e45f-ceea-467f-9575-1d2f3a4b5c6d";
+    const opaque = `${sub}.kT93hXv0LqPz`;
+    const token = { name: "the access token", value: opaque, token: true };
+    const find = secretFinder([client, token], [], unsigned({ sub }));
+    expect(secretInIdJag(unsigned({ sub }), find)).toBeNull();
+    expect(secretInIdJag(unsigned({ sub: opaque }), find)).toEqual({ where: "its sub claim", name: "the access token" });
+    // The client's secret is one wherever it is, even if the ID token holds it too; so is a token in a claim.
+    expect(secretFinder([client], [], unsigned({ sub: SECRET }))(SECRET)).toBe(client.name);
+    expect(secretFinder([token], [], unsigned({ note: opaque }))(opaque)).toBe("the access token");
+  });
+
+  it("standard sign-in methods in amr and acr aren't secrets", () => {
+    const find = secretFinder([{ name: "s", value: "password" }]);
+    expect(secretInIdJag(unsigned({ amr: ["password"], acr: "password" }), find)).toBeNull();
+    expect(secretInIdJag(unsigned({ jti: "password" }), find)?.where).toBe("its jti claim");
   });
 
   it("looks in every value and member name of an object, however deep", () => {
@@ -56,10 +88,21 @@ describe("tester: finding a run's secrets", () => {
     const sign = (claims: Record<string, unknown>, typ?: string) => new SignJWT({ ...shared, ...claims }).setProtectedHeader({ alg: "RS256", kid: "key-2026-12", ...(typ ? { typ } : {}) }).sign(privateKey);
     const idToken = await sign({ aud: "idp-client", nonce: "n-0S6_WzA2Mj" });
     const idJag = await sign({ aud: "https://rs.example.org", client_id: "c1", scope: "read" }, "oauth-id-jag+jwt");
-    const find = secretFinder([client, { name: "the ID token", value: idToken }]);
-    expect(find(idJag)).not.toBeNull();
+    const accessToken = await sign({ aud: "https://api.example.org" });
+    const find = secretFinder([client, { name: "the ID token", value: idToken, token: true }, { name: "the access token", value: accessToken, token: true }], [], idToken);
     expect(secretInIdJag(idJag, find)).toBeNull();
     expect(secretInIdJag(idToken, find)).toBeNull();
+    // Each is named for what it is, whole or cut short, though they begin the same.
+    for (const [name, token] of [["the ID token", idToken], ["the access token", accessToken]] as const) for (const text of [token, `bad token ${token}.`, token.slice(0, -5), token.slice(-60)]) expect(find(text), name).toBe(name);
+    expect(find(idToken.slice(0, idToken.indexOf(".") + 60))).not.toBeNull();
+    // A third token, with the same key and the same first claims, isn't one of them; nor is a header alone.
+    const other = await sign({ aud: "another" });
+    expect(other.slice(0, 200)).toBe(idToken.slice(0, 200));
+    expect(find(`unexpected ${other}`)).toBeNull();
+    expect(secretInIdJag(await sign({ act: { sub: other } }), find)).toBeNull();
+    expect(find(idToken.slice(0, idToken.indexOf(".")))).toBeNull();
+    // The client's secret inside another token's claims is still found.
+    expect(find(unsigned({ note: SECRET }).replace("AAAA", "A".repeat(43)))).toBe(client.name);
     expect(secretInIdJag(await sign({ act: { sub: idToken } }), find)).toEqual({ where: "its act claim", name: "the ID token" });
   });
 
@@ -95,6 +138,7 @@ describe("tester: the exchange's report with secrets hidden", () => {
       answer({}, { body: { error: "invalid_client", error_description: SECRET } }),
       ...["issued_token_type", "token_type", "scope", "expires_in"].map((k) => answer({ [k]: SECRET })),
       answer({ issued_token_type: { nested: SECRET } }),
+      answer({ expires_in: [SECRET] }),
       answer({}, { contentType: `text/${SECRET}` }),
       answer({}, { cacheControl: SECRET }),
       // Passes, and a hidden Content-Type or Cache-Control wouldn't.
@@ -109,6 +153,11 @@ describe("tester: the exchange's report with secrets hidden", () => {
       expect(report.idJag).toBe(real.idJag);
       const text = JSON.stringify({ results: report.results, error: report.error });
       for (const piece of [SECRET, SECRET.slice(0, 10)]) expect(text).not.toContain(piece);
+    }
+    // A member of the wrong type is a failure of its own: the report still says that one.
+    for (const wrong of [answer({ scope: ["read", SECRET] }), answer({}, { status: 400, body: { error: { detail: SECRET } } }), answer({ error: { detail: SECRET }, access_token: undefined }), answer({}, { status: 400, body: { error: "invalid_client", error_description: [SECRET] } })]) {
+      expect(JSON.stringify(checkExchange(wrong))).not.toContain(SECRET);
+      expect(checkExchangeHiding(wrong, find).report).toEqual(checkExchange(wrong));
     }
     // A rule that passes doesn't get the message of the copy, where it fails.
     const passing = checkExchangeHiding(answer({}, { contentType: `application/json; x=${SECRET}` }), find).report.results.find((r) => r.id === "exchange.status");

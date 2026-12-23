@@ -372,8 +372,8 @@
  {
   "name": "flow: a run kept back by the limits not reported",
   "file": "examples/workers/tester/src/index.ts",
-  "a": "error: report.idJag ? await notRedeemed(redeemed) : \"exchange_failed\"",
-  "b": "error: \"exchange_failed\"",
+  "a": "report.idJag ? await notRedeemed(redeemed) : \"exchange_failed\"",
+  "b": "\"exchange_failed\"",
   "project": "workerd",
   "paths": [
    "test/examples/tester-flow.test.ts"
@@ -795,7 +795,16 @@
  {
   "name": "secrets: the values the tester asked for count",
   "file": "examples/workers/tester/src/secrets.ts",
-  "a": "    if (expected.includes(text)) return null;\n",
+  "a": "if ((reach[i] ?? 0) < i + size) for",
+  "b": "for",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: long text takes seconds",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "(?<![\\w-])",
   "b": "",
   "paths": [
    "test/examples/tester-secrets.test.ts"
@@ -817,6 +826,79 @@
   "b": "member ?",
   "paths": [
    "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the user's id counts as part of a token",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "...claimValues(idToken).filter(",
+  "b": "...[\"\"].filter(",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a claim that holds a token makes it known",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "!tokens.some((t) => typeof t.value === \"string\" && t.value !== \"\" && v.includes(t.value))",
+  "b": "true",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: another token from the IdP counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "(signedByRun(signature) ? jwt : \" \")",
+  "b": "jwt",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a JWT's header counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "token.slice(token.indexOf(\".\") + 1) : token",
+  "b": "token : token",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the first secret named, not the closest",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "most && most[1] >= hit[1] ? most : hit",
+  "b": "most ?? hit",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: amr and acr count",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "      if (NEVER_KEPT.has(member)) continue;\n",
+  "b": "",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a wrongly typed member hidden as text",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "QUOTED_TEXT.filter((t) => typeof members[t] === \"string\")",
+  "b": "QUOTED_TEXT",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: jose's message quoted as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "idpText(hide(e.message))",
+  "b": "e.message",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
   ]
  }
 ]

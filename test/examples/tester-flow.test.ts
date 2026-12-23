@@ -29,7 +29,7 @@ const IDP_SECRET = "idp secret+/:%";
 // good: an IdP that refuses what it must, with the draft's codes. lax: accepts any exchange. wrong-codes: refuses
 // what it must, always with invalid_grant. busy: after the code exchange and the good exchange, 429 and 502 in turn.
 // error-200: refuses what it must with the draft's codes, but with HTTP 200.
-type Mode = "good" | "lax" | "wrong-codes" | "refuse" | "no-store-missing" | "wrong-nonce" | "other-audience" | "resource-normalised" | "no-id-token" | "no-refresh-subject" | "refresh-not-id-jag" | "foreign-key" | "busy" | "error-200" | "access-is-id-token" | "no-exp" | "azp-other" | "huge-id-jag";
+type Mode = "good" | "lax" | "wrong-codes" | "refuse" | "no-store-missing" | "wrong-nonce" | "other-audience" | "resource-normalised" | "no-id-token" | "no-refresh-subject" | "refresh-not-id-jag" | "foreign-key" | "busy" | "error-200" | "access-is-id-token" | "no-exp" | "azp-other" | "huge-id-jag" | "secret-in-crit";
 
 type Say = (form: URLSearchParams) => Record<string, unknown>;
 
@@ -97,6 +97,7 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
       const aud = idp.mode === "other-audience" ? "another-client" : idp.mode === "azp-other" ? [IDP_CLIENT, "another-client"] : IDP_CLIENT;
       const idToken = await sign({ iss: issuer, sub: "u1", aud, ...(idp.mode === "azp-other" ? { azp: "another-client" } : {}), nonce: idp.mode === "wrong-nonce" ? "another" : issued.nonce, iat: now(), ...(idp.mode === "no-exp" ? {} : { exp: now() + 300 }), email: "u1@idp.example.org" });
       idp.issued.push(idToken);
+      if (idp.mode === "secret-in-crit") return Response.json({ id_token: `${b64url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", kid: "k1", crit: [IDP_SECRET], [IDP_SECRET]: 1 })))}.${idToken.split(".").slice(1).join(".")}` });
       if (idp.mode === "access-is-id-token") return Response.json({ access_token: idToken, token_type: "Bearer", id_token: idToken }, { headers: { "cache-control": "no-store" } });
       const refreshToken = issued.scope.split(" ").includes("offline_access") ? `rt-${crypto.randomUUID()}` : undefined;
       if (refreshToken) idp.refreshTokens.add(refreshToken);
@@ -422,6 +423,21 @@ describe.skipIf(!workerd)("tester: run the whole flow (workerd, D1)", () => {
     const text = await (await callback(t.cookie, { code: signInAtIdp(first.to), state: first.to.searchParams.get("state") ?? "" })).text();
     expect(text).toContain("(hidden: it repeats");
     expect(text).not.toContain(IDP_SECRET);
+    // jose's message quotes the ID token's own header.
+    idp.says = {};
+    idp.mode = "secret-in-crit";
+    const third = await start(t);
+    if (!third.to) throw new Error("no link");
+    const refused = await (await callback(t.cookie, { code: signInAtIdp(third.to), state: third.to.searchParams.get("state") ?? "" })).text();
+    expect(refused).toContain("didn&#39;t verify");
+    expect(refused).toContain("(hidden: it repeats");
+    expect(refused).not.toContain(IDP_SECRET);
+    // The stored secret can't be opened, so nothing could be hidden: nothing is quoted.
+    const fourth = await start(t);
+    await env.DB.prepare(`update testerFlow set idpSecretEnc = 'x' where registrationId = ?`).bind(t.registrationId).run();
+    const closed = await callback(t.cookie, { state: fourth.to?.searchParams.get("state") ?? "", error: IDP_SECRET });
+    expect(closed.status).toBe(409);
+    expect(await closed.text()).not.toContain(IDP_SECRET);
     for (const params of [{ error: IDP_SECRET }, { error: "access_denied", error_description: IDP_SECRET }, { iss: IDP_SECRET }]) {
       const { to } = await start(t);
       const shown = await (await callback(t.cookie, { state: to?.searchParams.get("state") ?? "", ...(params as unknown as Record<string, string>) })).text();
