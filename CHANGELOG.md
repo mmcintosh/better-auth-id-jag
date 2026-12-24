@@ -6,6 +6,11 @@
 
 - **The example Workers' migrations add `oauthClient.idTokenSignedResponseAlg`**, the column Better Auth
   1.8.0-beta.13's oauth-provider adds (better-auth/better-auth#13128), in a migration of its own; 1.7 ignores it.
+- **The public tester hides a run's secrets when an IdP repeats them** (`examples/workers/tester`). In "Run the whole
+  flow", a report could quote the IdP client's secret or a token that the IdP repeated, for example in an error
+  description, and was saved with it. Such a value is now hidden, and an ID-JAG that holds one isn't redeemed (the new
+  rule `exchange.no_secret`). docs/test-your-idp.md now also says that reports and the receiver's records can include a
+  test user's details, and that an ID-JAG's `sub` is stored.
 
 ## [0.9.0] - 2026-11-29
 

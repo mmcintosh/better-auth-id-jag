@@ -56,7 +56,7 @@ export const HELP: HelpSection[] = [
     id: "run",
     title: "Step 3. Run the whole flow (recommended)",
     blocks: [
-      { p: "The tester plays the client, as an AI agent would: it sends you to your IdP to sign in, asks your IdP for an ID-JAG by token exchange, checks your IdP's answer, and redeems the ID-JAG here. Your IdP's ID token, access token and refresh token are never stored or shown. The run's form has four steps, below." },
+      { p: "The tester plays the client, as an AI agent would: it sends you to your IdP to sign in, asks your IdP for an ID-JAG by token exchange, checks your IdP's answer, and redeems the ID-JAG here. Your IdP's ID token, access token and refresh token are never stored. If your IdP repeats one of them, or your client's secret, in an answer, the report hides it; if the ID-JAG does, it isn't redeemed. The run's form has four steps, below." },
     ],
   },
   {
@@ -169,7 +169,8 @@ export const HELP: HelpSection[] = [
     id: "data",
     title: "Your data",
     blocks: [
-      { p: "A registration lasts 24 hours; then its client, users, results and logs are deleted. Results are visible only to the account that registered. Your email, your provider's tokens, and your IdP's ID, access and refresh tokens are never stored." },
+      { p: "A registration lasts 24 hours; then its client, users, results and logs are deleted. Results are visible only to the account that registered. The email of your GitHub or GitLab account, your provider's tokens, and your IdP's ID, access and refresh tokens are never stored." },
+      { p: "Reports quote parts of your IdP's answers and ID-JAGs, and the receiver's records keep parts of each ID-JAG, its `sub` included. These can include a test user's details, such as an email address used as `sub`." },
       { p: `**Delete my data now**, on your results page, ends your registrations and deletes them at once; only an anonymous abuse record remains, for up to 7 days. [The guide's Privacy section](${GUIDE}#privacy) has the details.` },
     ],
   },

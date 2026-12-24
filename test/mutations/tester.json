@@ -372,8 +372,8 @@
  {
   "name": "flow: a run kept back by the limits not reported",
   "file": "examples/workers/tester/src/index.ts",
-  "a": "error: report.idJag ? await notRedeemed(redeemed) : \"exchange_failed\"",
-  "b": "error: \"exchange_failed\"",
+  "a": "report.idJag ? await notRedeemed(redeemed) : \"exchange_failed\"",
+  "b": "\"exchange_failed\"",
   "project": "workerd",
   "paths": [
    "test/examples/tester-flow.test.ts"
@@ -644,6 +644,321 @@
   "file": "examples/workers/tester/src/index.ts",
   "a": "return (await store.activeByUser(env.DB, s.user.id, Date.now())) ? redirect(\"/results\") : registerForm(env.TURNSTILE_SITE_KEY);",
   "b": "return registerForm(env.TURNSTILE_SITE_KEY);",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: an ID-JAG that holds one is redeemed",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "report.idJag && !held ?",
+  "b": "report.idJag ?",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the report's error code doesn't say so",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "held ? \"holds_secret\" : report.idJag",
+  "b": "report.idJag",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the sign-in's tokens aren't looked for",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "  find = secretFinder([...sent,",
+  "b": "  secretFinder([...sent,",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the PKCE verifier isn't looked for",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": ", { name: \"the run's PKCE verifier\", value: verifier }];",
+  "b": "];",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the refresh token's refusal quoted as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "JSON.stringify(hide(body.error).slice(0, 64))",
+  "b": "JSON.stringify(body.error.slice(0, 64))",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a probe's refusal quoted as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "json: answer.json } : answer, hide)",
+  "b": "json: answer.json } : answer)",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a stopped run quotes the description as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "idpText(hide(signedIn.error_description))",
+  "b": "idpText(signedIn.error_description)",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the sign-in's error quoted as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "idpText(hide(described))",
+  "b": "idpText(described)",
+  "project": "workerd",
+  "paths": [
+   "test/examples/tester-flow.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: cut short before it is searched",
+  "file": "examples/workers/tester/src/probes.ts",
+  "a": "hide(body.error as string).slice(0, 64)",
+  "b": "hide(error)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the ID-JAG's claims quoted beside the answer",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "if (held && QUOTES_ID_JAG.includes(r.id))",
+  "b": "if (QUOTES_ID_JAG.includes(\"\"))",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the copy's outcome's message used when it differs",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "same?.outcome === r.outcome",
+  "b": "same",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the whole token searched",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "  const parts = idJag.split(\".\");",
+  "b": "  if (find(idJag) !== null) return { where: \"it\", name: \"x\" };\n  const parts = idJag.split(\".\");",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: short ones looked for",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "value.trim().length < MIN_SECRET_CHARS",
+  "b": "value.trim().length < 1",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: not found in HTTP Basic",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "...(base64 ? plain.flatMap(base64Forms) : [])",
+  "b": "",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: not found URL-encoded",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "[text, urlDecoded(text), urlDecoded(text.replace(/\\+/g, \" \"))]",
+  "b": "[text]",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the values the tester asked for count",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "if ((reach[i] ?? 0) < i + size) for",
+  "b": "for",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: long text takes seconds",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "(?<![\\w-])",
+  "b": "",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: member names not searched",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "left.push(k, x)",
+  "b": "left.push(x)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the IdP's own claim name shown",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "NAMED.has(member) ?",
+  "b": "member ?",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the user's id counts as part of a token",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "const claims = lower(claimValues(idToken));",
+  "b": "const claims: string[] = [];",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a claim that holds a token makes it known",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "isJwt(value) || unknown < RUN",
+  "b": "isJwt(value)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a user claim only the ID-JAG has counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "...lower(userIds).filter(",
+  "b": "...lower([]).filter(",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: any piece of a token taken for the user's id",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "if (!wordAt(at - 1) && !wordAt(at + value.length)) return true",
+  "b": "return true",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a JWT's signature taken for the user's id",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "isJwt(value) || unknown < RUN",
+  "b": "unknown < RUN",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: 15 unknown characters of a token are enough",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "unknown < RUN)",
+  "b": "unknown < RUN - 1)",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: an opaque token not looked for inside a JWT",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "countRuns(form.toLowerCase(), opaqueRuns, known, hits);",
+  "b": "countRuns(form.replace(JWT, \" \").toLowerCase(), opaqueRuns, known, hits);",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: any token with two dots taken for a JWT",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "&& typeof decodePart(parts[0] ?? \"\").alg === \"string\"",
+  "b": "",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a claim's own name not searched",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "NAMED.has(member) ? null : find(member)",
+  "b": "null",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: another token from the IdP counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "(signedByRun(signature) ? whole : \" \")",
+  "b": "whole",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a JWT's header counts",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "token.slice(token.indexOf(\".\") + 1) : token",
+  "b": "token : token",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: the first secret named, not the closest",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "most && most[1] >= hit[1] ? most : hit",
+  "b": "most ?? hit",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: amr and acr count",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "      if (NEVER_KEPT.has(member)) continue;\n",
+  "b": "",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: a wrongly typed member hidden as text",
+  "file": "examples/workers/tester/src/secrets.ts",
+  "a": "QUOTED_TEXT.filter((t) => typeof members[t] === \"string\")",
+  "b": "QUOTED_TEXT",
+  "paths": [
+   "test/examples/tester-secrets.test.ts"
+  ]
+ },
+ {
+  "name": "secrets: jose's message quoted as it is",
+  "file": "examples/workers/tester/src/index.ts",
+  "a": "idpText(hide(e.message))",
+  "b": "e.message",
   "project": "workerd",
   "paths": [
    "test/examples/tester-flow.test.ts"

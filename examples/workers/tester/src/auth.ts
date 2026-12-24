@@ -9,8 +9,8 @@
 //
 // Isolation: every ID-JAG's user is a sandbox user made by resolveSubject below, keyed by the registration and a
 // hash of `sub`. The receiver's other ways of finding a user (linked accounts, email, JIT) never run, so an ID-JAG
-// can't reach a tester's GitHub user, another registration's users, or anything else. No email from an ID-JAG is
-// stored.
+// can't reach a tester's GitHub user, another registration's users, or anything else. An ID-JAG's
+// `email` claim isn't stored; its `sub` is, in the receiver's own records.
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";

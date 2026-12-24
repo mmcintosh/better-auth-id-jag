@@ -46,8 +46,8 @@ nothing (section 4.3.3: the IdP includes "the granted values, if any").
 ### The rules
 
 Every rule below is in the package's checker, [`src/core/check.ts`](../src/core/check.ts) (`checkIdJag`,
-`checkIssuerMetadata` and `checkExchange`; `jwks.fetch` and `exchange.refresh_subject` are in the tester's
-[`index.ts`](../examples/workers/tester/src/index.ts), the `probe.*` rules in its
+`checkIssuerMetadata` and `checkExchange`; `jwks.fetch`, `exchange.no_secret` and `exchange.refresh_subject` are in the
+tester's [`index.ts`](../examples/workers/tester/src/index.ts), the `probe.*` rules in its
 [`probes.ts`](../examples/workers/tester/src/probes.ts)),
 written from the text of draft -06 and the RFCs it relies on. The level is the source's own word (MUST, SHOULD,
 RECOMMENDED, OPTIONAL), or POLICY for this receiver's choice. A rule whose level differs by case (a claim that is
@@ -116,6 +116,7 @@ the ID-JAG's own rules follow, as above.
 | `exchange.refresh_token` | SHOULD | draft -06 section 4.3.4; RFC 8693 section 2.2.1 | No `refresh_token` (SHOULD NOT be used) |
 | `exchange.no_store` | MUST | draft -06 section 4.3.4; RFC 6749 section 5.1 | `Cache-Control: no-store` |
 | `exchange.resource_echo` | MUST; OPTIONAL with no resource requested | draft -06 section 4.3.3 | Each resource in the ID-JAG is one the tester sent, exactly as sent |
+| `exchange.no_secret` | POLICY | this tester | Reported only when it fails: the ID-JAG repeats your IdP client's secret or a token from the run in its header or claims. The tester then doesn't redeem it, so the ID-JAG's own rules aren't checked and a pending registration stays pending |
 | `exchange.refresh_subject` | OPTIONAL | draft -06 sections 4.3, 4.3.2 | If you ask: whether your IdP issues an ID-JAG for a refresh token as the subject, as information |
 
 **In a run, if you ask: requests your IdP must or should refuse.** Each is a token exchange with one thing wrong,
@@ -212,8 +213,8 @@ Then you can call the MCP server at `<tester>/mcp` with the access token: `whoam
 your ID-JAG, `checks` the latest reports. If your code sends the secret in the request body rather than HTTP Basic,
 choose `client_secret_post` under "Advanced" when you register.
 
-Your users never sign in here. Each subject your ID-JAGs name becomes a sandbox user of your registration only. No
-email from your ID-JAGs is stored.
+Your users never sign in here. Each subject your ID-JAGs name becomes a sandbox user of your registration only. The
+`email` claim isn't stored; `sub` is, in the receiver's records.
 
 ## Limits
 
@@ -244,7 +245,7 @@ The tester keeps what it needs to show you your results and to keep it open with
   within minutes after both have ended.
 
 **Never stored:**
-- your email (a made-up address that receives no mail stands in);
+- the email of your GitHub or GitLab account (a made-up address that receives no mail stands in);
 - your picture;
 - your provider's tokens;
 - in a run, your IdP's ID token, access token and refresh token;
@@ -259,6 +260,13 @@ GitHub is asked only for `read:user`, GitLab for `read_user`.
   (`examples/workers/tester/src/seal.ts`);
 - the sandbox users;
 - each redemption's report and the receiver's logs of it.
+
+Reports quote parts of your IdP's answers and ID-JAGs, such as error descriptions, scopes and an actor's id. The
+receiver's records keep each ID-JAG's id, issuer, subject (`sub`), audience, scopes and actor, and why it was refused.
+These can include a test user's details, such as an email address used as `sub`. If a value repeats your IdP client's
+secret or a token from the run, the tester hides it, or doesn't redeem the ID-JAG. It can miss a piece shorter than 16
+characters, a piece of a token used as the user's id, a secret shorter than 8, or one that was altered
+(`examples/workers/tester/src/secrets.ts`).
 
 **About a run of the whole flow, until your IdP sends you back, and at most 15 minutes:** your IdP client's secret
 and the run's PKCE verifier, both encrypted the same way; your IdP client's id, the token endpoint, the scope, the
@@ -302,8 +310,8 @@ still work.
   says: "You do not need to enable Time Travel. It is always on." and "You can restore a database back to a point
   in time up to 30 days in the past (Workers Paid plan) or 7 days (Workers Free plan)." The page offers no way to
   turn it off or shorten it. So anything deleted from the tester's database can still be restored from that history
-  for up to 30 days, by the operator only. The tester never stores an email, a provider token or an address, so that
-  history holds nothing more about you than this page lists.
+  for up to 30 days, by the operator only. The tester never stores the email of your GitHub or GitLab
+  account, a provider token or an address, so that history holds nothing more about you than this page lists.
 
 Nothing is shared or used for anything else. The site shows your results only to you. The services involved see
 what they always see: GitHub or GitLab, your sign-in; Cloudflare, your request and its bot check (Turnstile).

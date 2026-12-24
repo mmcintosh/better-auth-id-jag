@@ -2329,3 +2329,30 @@ commands with it, `--version` and `npm stage publish ./out/*.tgz`: the third cas
   security update for `postcss-selector-parser` failed with "security_update_not_possible".
 - **Evidence:** OSV-Scanner 2.8.0 on `.github/npm-cli/package-lock.json` with that folder's list: these two before,
   "No issues found" after.
+
+## D-098: the public tester hides a run's secrets, and doesn't redeem an ID-JAG that repeats one (2026-12-23)
+
+"Run the whole flow" (D-075) quotes what the IdP answers and saves it with the report. An IdP can repeat what it was
+sent, so the IdP client's secret or a token from the run could end up there unencrypted, and an ID-JAG's `jti`, `sub`,
+scopes and actor also go into the receiver's own records.
+
+- **Hidden in the report:** the whole quoted value, before it is cut short. Whether a rule passes or fails still comes
+  from the real answer; only the message changes.
+- **Not redeemed:** an ID-JAG that repeats one in its header or claims. The receiver is the package's own and its
+  records keep what an ID-JAG says, so changing them for the tester would mean the tester no longer tests the real
+  receiver. The run ends as `holds_secret`, the rule `exchange.no_secret` names the secret and the claim without the
+  value, and a pending registration stays pending.
+- **What counts:** 16 characters in a row of a secret, or all of one of 8 to 15, in any letter case, as it is or
+  URL-encoded; the client's secret in base64 too, as HTTP Basic sends it. A shorter secret can't be told from ordinary
+  text.
+- **What doesn't:** a JWT's header, which every token signed with that key shares; what the tester itself asked for,
+  such as the client id; and a user's id that a token is made from, while at least 16 characters of that token are
+  unknown. Without these, ordinary ID-JAGs were held back.
+- **Accepted limits:** half of a two-part opaque token used as the user's id is taken for an id. `acr` and `amr` aren't
+  searched, because standard values such as `password` can equal a weak secret and the tester neither shows nor saves
+  them. An IdP whose opaque tokens all begin with the same long text can have a good ID-JAG held back. An ID token
+  returned as the ID-JAG is still redeemed: that mistake gets the usual rules, which say what is wrong, and the token
+  itself isn't saved.
+- **Evidence:** `test/examples/tester-secrets.test.ts` and `test/examples/tester-flow.test.ts`, which looks for the
+  secrets in every table and on the page; the "secrets: ..." entries of `test/mutations/tester.json`, all caught; the
+  suite 1305 passed, 215 skipped (Node and workerd).
