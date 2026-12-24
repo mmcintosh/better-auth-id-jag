@@ -245,7 +245,7 @@ The tester keeps what it needs to show you your results and to keep it open with
   within minutes after both have ended.
 
 **Never stored:**
-- your email (a made-up address that receives no mail stands in);
+- the email of your GitHub or GitLab account (a made-up address that receives no mail stands in);
 - your picture;
 - your provider's tokens;
 - in a run, your IdP's ID token, access token and refresh token;
@@ -310,8 +310,8 @@ still work.
   says: "You do not need to enable Time Travel. It is always on." and "You can restore a database back to a point
   in time up to 30 days in the past (Workers Paid plan) or 7 days (Workers Free plan)." The page offers no way to
   turn it off or shorten it. So anything deleted from the tester's database can still be restored from that history
-  for up to 30 days, by the operator only. The tester never stores your own email, a provider token or an address, so
-  that history holds nothing more about you than this page lists.
+  for up to 30 days, by the operator only. The tester never stores the email of your GitHub or GitLab
+  account, a provider token or an address, so that history holds nothing more about you than this page lists.
 
 Nothing is shared or used for anything else. The site shows your results only to you. The services involved see
 what they always see: GitHub or GitLab, your sign-in; Cloudflare, your request and its bot check (Turnstile).
