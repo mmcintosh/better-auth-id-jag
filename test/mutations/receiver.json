@@ -362,8 +362,8 @@
  {
   "name": "S8 allowEmptyScope: allowedScopes in the resource's row not looked at",
   "file": "src/receiver/grant.ts",
-  "a": "  return row?.allowedScopes !== null && row?.allowedScopes !== undefined;",
-  "b": "  return false;",
+  "a": "  if (row) return row.allowedScopes !== null && row.allowedScopes !== undefined;\n",
+  "b": "",
   "paths": [
    "test/receiver"
   ]
@@ -371,13 +371,20 @@
  {
   "name": "S8 allowEmptyScope: allowedScopes in the options not looked at",
   "file": "src/receiver/grant.ts",
-  "a": "  if (opts.resources?.some((r) => typeof r !== \"string\" && r.identifier === resource && Array.isArray(r.allowedScopes))) return true;\n",
-  "b": "",
+  "a": "  return opts.resources?.some((r) => typeof r !== \"string\" && r.identifier === resource && Array.isArray(r.allowedScopes)) === true;\n",
+  "b": "  return false;\n",
   "paths": [
    "test/receiver"
-  ],
-  "expect": "survive",
-  "why": "oauth-provider copies the options' allowedScopes into the resource's row when it seeds it, so the row check finds it too. Kept for a row that isn't seeded yet, and it saves the read."
+  ]
+ },
+ {
+  "name": "S8 allowEmptyScope: allowedScopes in the options win over the resource's row",
+  "file": "src/receiver/grant.ts",
+  "a": "  if (row) return row.allowedScopes !== null && row.allowedScopes !== undefined;\n",
+  "b": "  if (row?.allowedScopes) return true;\n",
+  "paths": [
+   "test/receiver"
+  ]
  },
  {
   "name": "S8 unknown_subject made public (core)",

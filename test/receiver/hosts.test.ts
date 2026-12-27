@@ -128,6 +128,9 @@ describe("on oauthProvider() instead of mcp()", () => {
     expect(doc.grant_types_supported).toContain(JWT_BEARER_GRANT);
   });
 
+  // Its own resource per test: on Workers these tests share one database, and a row that exists is never re-seeded.
+  const ownResource = () => `https://api-${crypto.randomUUID()}.example/mcp`;
+
   // oauth-provider issues no token without a scope for a resource that has `allowedScopes`, and would say so only after
   // the ID-JAG was spent and a user created. The list comes from the options, or from an edit of the resource's row.
   it.each([
@@ -137,19 +140,20 @@ describe("on oauthProvider() instead of mcp()", () => {
     [true, "the resource's row"],
   ] as const)("allowEmptyScope %j, a resource with allowedScopes (from %s): no_scope before the ID-JAG is spent or a user created", async (allowEmptyScope, from) => {
     const idp = await testIdp();
+    const resource = ownResource();
     const rec = recorder();
     const h = await receiverHost("oauth-provider", {
       receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri, jitProvisioning: { trustEmailVerified: true } }], fetch: network(idp).fetch, allowEmptyScope },
       recorder: rec,
-      resources: [from === "the options" ? { identifier: MCP_RESOURCE, allowedScopes: ["read"] } : MCP_RESOURCE],
+      resources: [from === "the options" ? { identifier: resource, allowedScopes: ["read"] } : resource],
     });
     const client = await createClient(h);
-    const count = async (model: string) => (await h.ctx.adapter.findMany({ model })).length;
-    const mint = (scope: string | undefined, sub: string) => idp.mint(idp.claims({ sub, client_id: client.client_id, scope, email: `${sub}@acme.com`, email_verified: true }));
+    const count = (model: string) => h.ctx.adapter.count({ model });
+    const mint = (scope: string | undefined, sub: string) => idp.mint(idp.claims({ sub, client_id: client.client_id, resource, scope, email: `${sub}@acme.com`, email_verified: true }));
     // The same host with a scope: a token, and a user created. (This also makes sure the resource's row exists.)
     const ok = await redeem(h, client, await mint("read", crypto.randomUUID()));
     expect(ok.status, ok.text).toBe(200);
-    if (from !== "the options") await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: MCP_RESOURCE }], update: { allowedScopes: ["read"] } });
+    if (from !== "the options") await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: resource }], update: { allowedScopes: ["read"] } });
     const before = [await count("user"), await count("idJagJti")];
     const r = await redeem(h, client, await mint(undefined, crypto.randomUUID()));
     await rec.settle();
@@ -157,6 +161,33 @@ describe("on oauthProvider() instead of mcp()", () => {
     expect(r.body.error).toBe("invalid_scope");
     expect(rec.refused.at(-1)).toMatchObject({ reason: "no_scope", detail: "the resource has allowedScopes" });
     expect([await count("user"), await count("idJagJti")]).toEqual(before);
+    // No row yet (the seed at startup failed, and oauth-provider retries it when it issues): the options decide.
+    if (from === "the options") {
+      await h.ctx.adapter.delete({ model: "oauthResource", where: [{ field: "identifier", value: resource }] });
+      await redeem(h, client, await mint(undefined, crypto.randomUUID()));
+      await rec.settle();
+      expect(rec.refused.at(-1)).toMatchObject({ reason: "no_scope", detail: "the resource has allowedScopes" });
+      expect([await count("user"), await count("idJagJti")]).toEqual(before);
+    }
+  });
+
+  it("allowEmptyScope: the resource's row decides, as in oauth-provider, when the options list allowedScopes and the row doesn't", async () => {
+    const idp = await testIdp();
+    const resource = ownResource();
+    const h = await receiverHost("oauth-provider", {
+      receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri }], fetch: network(idp).fetch, allowEmptyScope: "when-absent" },
+      resources: [{ identifier: resource, allowedScopes: ["read"] }],
+    });
+    const client = await createClient(h);
+    const sub = crypto.randomUUID();
+    await linkedUser(h, `id-jag:${idp.issuer}`, sub);
+    const mint = (scope: string | undefined) => idp.mint(idp.claims({ sub, client_id: client.client_id, resource, scope }));
+    expect((await redeem(h, client, await mint("read"))).status).toBe(200);
+    // A row seeded before the options had the list looks like this: the seed never changes a row that exists.
+    await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: resource }], update: { allowedScopes: null } });
+    const r = await redeem(h, client, await mint(undefined));
+    expect(r.status, r.text).toBe(200);
+    expect(r.body.scope).toBe("");
   });
 
   it("the request may only pick a resource the ID-JAG names, even a registered one", async () => {

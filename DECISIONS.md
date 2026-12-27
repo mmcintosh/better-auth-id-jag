@@ -2404,8 +2404,10 @@ scopes and none can be granted, so a client that asked for the wrong scope isn't
   says that MUST be `invalid_grant`.
 - **Not for a resource with `allowedScopes`.** oauth-provider refuses a token without a scope for it, after our single-use
   and subject steps: the ID-JAG was spent, JIT may have created the user, and the answer told a known user from an
-  unknown one. `true` had this fault already. The receiver now looks for the list in the options and in the resource's
-  row, and refuses with `no_scope` first. The row is read only when there is no scope to grant.
-- **Evidence:** `test/receiver/hosts.test.ts`, the four `allowedScopes` cases; `test/receiver/grant.test.ts`, the two
+  unknown one. `true` had this fault already. The receiver now looks for the list first and refuses with `no_scope`.
+  It goes by the resource's row, as oauth-provider does, because a changed option doesn't update a row that exists
+  (`resourceSeedMode` is `insertOnly` by default); the options count only while there is no row. The row is read only
+  when there is no scope to grant.
+- **Evidence:** `test/receiver/hosts.test.ts`, the five `allowedScopes` cases; `test/receiver/grant.test.ts`, the two
   tests named `allowEmptyScope "when-absent"`; the "allowEmptyScope" entries of `test/mutations/receiver.json`, all
-  caught but one, which is explained there; the suite 1319 passed, 215 skipped (Node and workerd).
+  caught; the suite 1321 passed, 215 skipped (Node and workerd).

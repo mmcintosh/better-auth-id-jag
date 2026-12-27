@@ -50,14 +50,15 @@ function resourceScopes(opts: Opts, resource: string | undefined): string[] {
 }
 
 /**
- * Whether oauth-provider limits this resource to its own `allowedScopes`, from the options or from its row (which can be
- * edited later). For such a resource it issues no token without a scope.
+ * Whether oauth-provider limits this resource to its own `allowedScopes`; for such a resource it issues no token without
+ * a scope. It goes by the resource's row, which can differ from the options (edited later, or seeded before the options
+ * changed). The options count only while there is no row: they are what it will be seeded from.
  */
 async function hasAllowedScopes(ctx: OAuthExtensionGrantHandlerInput["ctx"], opts: Opts, resource: string): Promise<boolean> {
-  if (opts.resources?.some((r) => typeof r !== "string" && r.identifier === resource && Array.isArray(r.allowedScopes))) return true;
   const model = opts.schema?.oauthResource?.modelName ?? "oauthResource";
   const row = await ctx.context.adapter.findOne<{ allowedScopes?: unknown }>({ model, where: [{ field: "identifier", value: resource }] });
-  return row?.allowedScopes !== null && row?.allowedScopes !== undefined;
+  if (row) return row.allowedScopes !== null && row.allowedScopes !== undefined;
+  return opts.resources?.some((r) => typeof r !== "string" && r.identifier === resource && Array.isArray(r.allowedScopes)) === true;
 }
 
 /** Which resource the token is for, before it is checked against the registered set. */
