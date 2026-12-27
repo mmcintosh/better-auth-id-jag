@@ -12,10 +12,12 @@
 
 ### Fixed
 
-- **`allowEmptyScope` with a resource that has `allowedScopes`**: `oauthProvider()` issues no token without a scope for
-  such a resource, so the redemption was refused only after the ID-JAG was spent, the user looked up and, with
-  `jitProvisioning`, created. It is now refused before any of that. The client still sees `invalid_scope`, and the audit reason
-  is `no_scope` instead of `provider_refused`.
+- **`allowEmptyScope` with a resource that has `allowedScopes`**: `oauthProvider()` issues no token without a scope
+  for such a resource, so the redemption was refused only after the ID-JAG was spent, the user looked up and, with
+  `jitProvisioning`, created. It is now refused before any of that, going by the resource's database row. (With
+  `cachedResources`, or while a failed startup seed in the `merge` or `overwrite` mode is still to be retried,
+  `oauthProvider()` can go by another list than the row, and then it still refuses late.) The client still sees
+  `invalid_scope`, and the audit reason is `no_scope` instead of `provider_refused`.
 
 ### Example
 

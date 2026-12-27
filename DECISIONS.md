@@ -2408,6 +2408,10 @@ scopes and none can be granted, so a client that asked for the wrong scope isn't
   It goes by the resource's row, as oauth-provider does, because a changed option doesn't update a row that exists
   (`resourceSeedMode` is `insertOnly` by default); the options count only while there is no row. The row is read only
   when there is no scope to grant.
+- **What the early check can't see.** oauth-provider has no call that says whether it would issue a token, so this reads
+  the row itself. It can still differ from oauth-provider's view with `cachedResources` (a copy per process), and while
+  a failed startup seed in the `merge` or `overwrite` mode is still to be retried. Then the refusal comes late, as
+  before, or a token that could have been issued is refused. Neither gives anyone a token they shouldn't have.
 - **Evidence:** `test/receiver/hosts.test.ts`, the five `allowedScopes` cases; `test/receiver/grant.test.ts`, the two
   tests named `allowEmptyScope "when-absent"`; the "allowEmptyScope" entries of `test/mutations/receiver.json`, all
   caught; the suite 1321 passed, 215 skipped (Node and workerd).
