@@ -2356,3 +2356,29 @@ scopes and actor also go into the receiver's own records.
 - **Evidence:** `test/examples/tester-secrets.test.ts` and `test/examples/tester-flow.test.ts`, which looks for the
   secrets in every table and on the page; the "secrets: ..." entries of `test/mutations/tester.json`, all caught; the
   suite 1305 passed, 215 skipped (Node and workerd).
+
+## D-099: development pin 1.7.32 (2026-12-27)
+
+D-048's rule again: development pins follow the newest 1.7.x once it is a day old.
+
+- **Change:** every `better-auth` and `@better-auth/*` development pin 1.7.31 → 1.7.32 (published 2026-12-23), and the
+  SAML end-to-end project with them. `@better-auth/utils` stays 0.5.3 and `better-call` 1.4.6, and nothing else in the
+  lockfile changes version. The peer range and CI's floor rows stay on 1.7.16: no Better Auth advisory is newer than
+  2026-11-03 (checked 2026-12-27). No test or source change was needed.
+- **1.7.32's changes in what this package builds on**, from the published code of both versions:
+  - `adapter.delete` with an empty `where` now leaves every row alone (better-auth/better-auth#13497). Every call in
+    `src/` names a row by its `id`.
+  - Better Auth warns when a plugin replaces another plugin's endpoint under the same key with a different route
+    (better-auth/better-auth#13555). The warning appears nowhere in the suite's output.
+  - `databaseHooks` get `null` as their context outside a request, instead of `undefined`
+    (better-auth/better-auth#13589). The example tester's hooks don't use the context.
+  - oauth-provider's only code change is the new `signedQueryExpiresIn` option, for the signed sign-in and consent
+    query; the token endpoint is the same. `@better-auth/mcp`, `@better-auth/cimd` and `@better-auth/scim` change only
+    their version.
+- **Left as it is:** `prisma` 7.10.1 pins `mysql2` 3.24.4
+  ([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9), high). `prisma` 8.0.1 has a fixed one, but
+  Better Auth 1.7.32's peer range ends at Prisma 7. Nothing here uses Prisma with MySQL.
+- **Evidence:** the suite 1305 passed, 215 skipped (Node and workerd; the database adapter rows run in CI); typecheck,
+  lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example
+  Workers' `wrangler deploy --dry-run`; `pnpm audit --prod --audit-level low` "No known vulnerabilities found", and the
+  full audit lists only that `mysql2`; the SAML end-to-end project on 1.7.32 with better-auth-saml-idp 1.8.1, 19 passed.
