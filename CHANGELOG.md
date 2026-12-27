@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`allowEmptyScope: "when-absent"`** on `idJagGrant()`: an ID-JAG with no `scope`, redeemed without asking for one,
+  gets an access token with no scope instead of `invalid_scope`. Some clients never ask their IdP for a scope (Claude
+  Code 2.1.319 with Okta, [docs/interop.md](docs/interop.md#claude-code-with-okta--our-receiver)). Scopes that the
+  ID-JAG or the request names and that can't be granted are still refused, which `true` doesn't do. The default is
+  unchanged: refuse.
+
 ### Example
 
 - **The example Workers' migrations add `oauthClient.idTokenSignedResponseAlg`**, the column Better Auth

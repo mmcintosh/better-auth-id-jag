@@ -172,7 +172,9 @@ export async function handleIdJagGrant(input: OAuthExtensionGrantHandlerInput, o
     const scopes = [...new Set(splitScope(claims.scope))].filter(
       (s) => !(STRIPPED_SCOPES as readonly string[]).includes(s) && (requestScope === null || requestScope.has(s)) && (clientScopes === null || clientScopes.has(s)) && supported.has(s),
     );
-    if (scopes.length === 0 && !o.allowEmptyScope) refuse("no_scope", claims.scope ?? "(none)");
+    const namesScope = splitScope(claims.scope).length > 0 || splitScope(typeof body.scope === "string" ? body.scope : undefined).length > 0;
+    const emptyAllowed = o.allowEmptyScope === true || (o.allowEmptyScope === "when-absent" && !namesScope);
+    if (scopes.length === 0 && !emptyAllowed) refuse("no_scope", claims.scope ?? "(none)");
 
     // 7. The chosen resource must be registered.
     if (!registered.includes(resource)) refuse("unknown_resource", resource);

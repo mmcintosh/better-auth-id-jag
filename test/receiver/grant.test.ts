@@ -409,6 +409,28 @@ describe("receiver: scopes only narrow (S7)", () => {
     expect(r.body.scope).toBe("");
   });
 
+  it('allowEmptyScope "when-absent": an ID-JAG that names no scope gets a token with no scope, whatever the client is registered for', async () => {
+    const s = await setup({ clientScope: "read write", receiver: { allowEmptyScope: "when-absent" } });
+    for (const scope of [undefined, "", " "]) {
+      const r = await redeem(s.h, s.client, await s.valid({ scope }));
+      expect(r.status, `${JSON.stringify(scope)}: ${r.text}`).toBe(200);
+      expect(r.body.scope).toBe("");
+      expect(decodePayload(r.body.access_token as string).scope ?? "").toBe("");
+    }
+    // An ID-JAG with a scope is granted as before.
+    expect((await redeem(s.h, s.client, await s.valid({ scope: "read" }))).body.scope).toBe("read");
+  });
+
+  it('allowEmptyScope "when-absent": scopes named by the ID-JAG or the request, none of them grantable, are still refused', async () => {
+    const s = await setup({ clientScope: "read write", receiver: { allowEmptyScope: "when-absent" } });
+    await expectRefusal(s, await redeem(s.h, s.client, await s.valid({ scope: "admin" })), "no_scope");
+    // openid and offline_access are stripped, but the ID-JAG did name scopes.
+    await expectRefusal(s, await redeem(s.h, s.client, await s.valid({ scope: "openid offline_access" })), "no_scope");
+    await expectRefusal(s, await redeem(s.h, s.client, await s.valid({ scope: "read" }), { scope: "write" }), "no_scope");
+    // The client asks for a scope that the ID-JAG doesn't carry: told so, not given a token without it.
+    await expectRefusal(s, await redeem(s.h, s.client, await s.valid({ scope: undefined }), { scope: "read" }), "no_scope");
+  });
+
   it("an ID-JAG with no scope claim is refused: the IdP granted no scope (draft -06 section 4.3.3; D-067)", async () => {
     const s = await setup({ clientScope: "read write" });
     await expectRefusal(s, await redeem(s.h, s.client, await s.valid({ scope: undefined })), "no_scope");

@@ -2382,3 +2382,25 @@ D-048's rule again: development pins follow the newest 1.7.x once it is a day ol
   lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example
   Workers' `wrangler deploy --dry-run`; `pnpm audit --prod --audit-level low` "No known vulnerabilities found", and the
   full audit lists only that `mysql2`; the SAML end-to-end project on 1.7.32 with better-auth-saml-idp 1.8.1, 19 passed.
+
+## D-100: `allowEmptyScope: "when-absent"`, a token with no scope only when nobody named one (2026-12-27)
+
+D-067 keeps an ID-JAG with no `scope` refused, because it grants none. That stays the default. An operator could already
+get a token with no scope with `allowEmptyScope: true`, but `true` also does so when the ID-JAG or the request names
+scopes and none can be granted, so a client that asked for the wrong scope isn't told.
+
+- **`"when-absent"`** issues the token with no scope only when neither the ID-JAG nor the request names a scope (absent,
+  empty or blank). Named scopes that can't be granted are still `invalid_scope` (`no_scope`), and so are `openid` and
+  `offline_access` alone: they are never granted here, but they were named.
+- **A request that names a scope the ID-JAG doesn't carry is refused too.** RFC 6749 section 3.3 would allow ignoring it, but
+  the client would get a token without what it asked for.
+- **This isn't D-067's `scopesWhenAbsent`,** which granted the client's registered scopes. This grants none, so the IdP's
+  narrowest answer stays the narrowest. The token does authenticate the user: an MCP server that checks only the token
+  and not its scopes would let it in, which is why it is opt-in and the README says so.
+- **Why now:** Claude Code asks Okta for no scope (docs/interop.md), and the Resource Authorization Server tests proposed
+  for MCP's conformance suite (modelcontextprotocol/conformance#490, commit cd79c4b, a draft) redeem ID-JAGs with no
+  `scope` and expect a token. Of their 35 checks the receiver passes 24 by default, 32 with `true` and 34 with
+  `"when-absent"`. The one left wants `invalid_target` for a `resource` claim we don't govern; draft -06 section 4.4.1
+  says that MUST be `invalid_grant`.
+- **Evidence:** `test/receiver/grant.test.ts`, the two tests named `allowEmptyScope "when-absent"`; the "S7 allowEmptyScope" entries of
+  `test/mutations/receiver.json`, all caught; the suite 1311 passed, 215 skipped (Node and workerd).

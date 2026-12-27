@@ -276,7 +276,7 @@ Adds the jwt-bearer grant to the host's token endpoint (`mcp()` or `oauthProvide
 | `scim` | | `{ acquireActiveSCIMUserLink }`, imported from `@better-auth/scim`: needed when a trusted issuer has `scim`. See [SCIM-provisioned users](#scim-provisioned-users). |
 | `defaultResource` | | The resource when neither the ID-JAG nor the request names one. Must be a registered resource. |
 | `requireResourceClaim` | `false` | Refuse an ID-JAG without a `resource` claim. |
-| `allowEmptyScope` | `false` | Issue a token with no scope when the intersection is empty, instead of `invalid_scope`. |
+| `allowEmptyScope` | `false` | What to do when no scope can be granted. `false` refuses (`invalid_scope`), and `true` issues a token with no scope. `"when-absent"` issues one only when neither the ID-JAG nor the request names a scope, and still refuses scopes that are named and can't be granted. Such a token is a signed-in user with no permissions, so turn this on only if your MCP server checks scopes. |
 | `allowPublicClients` | `false` | Accept a client without client authentication. Outside the draft: -06 section 4.4 says a request with neither client authentication nor a sender-constrained ID-JAG MUST be refused, and sender-constrained ID-JAGs aren't supported here. Logs a warning at startup when set. |
 | `clockSkewSeconds` | `60` | Allowed skew on `iat`, `nbf` and `exp`, 0 to 300. |
 | `maxLifetimeSeconds` | `900` | The longest `exp − iat` accepted. |
@@ -512,7 +512,7 @@ Against [draft-ietf-oauth-identity-assertion-authz-grant-06](https://datatracker
 | ✅ | Section 4.4.1 `typ`, signature, `iss` trusted, `aud` = our issuer exactly (a single-element array allowed), `client_id` = the authenticated client, `exp`/`iat`/`nbf` | In the order shown under [Receiver](#receiver-idjaggrant); refusals that depend on trust are indistinguishable to the caller. |
 | ✅ | Section 4.4.4 Re-presenting an ID-JAG | **Refused: single use**, by tracking `jti`, which section 4.4.4 allows (`invalid_grant`). Get a fresh ID-JAG from the IdP. |
 | ✅ | Section 4.4.4 No refresh token | Never issued (`offline_access` is stripped), and no ID token. |
-| ✅ | Section 4.4.1 `resource`, `scope` | Every resource in the claim must be one of ours, compared exactly (`invalid_grant`); the one the request picks must be in the claim (`invalid_target`); one resource per access token. Scopes intersect the ID-JAG's, the client's and the resource's; an ID-JAG without `scope` carries no granted scope (section 4.3.3), so it is refused (D-067). |
+| ✅ | Section 4.4.1 `resource`, `scope` | Every resource in the claim must be one of ours, compared exactly (`invalid_grant`); the one the request picks must be in the claim (`invalid_target`); one resource per access token. Scopes intersect the ID-JAG's, the client's and the resource's; an ID-JAG without `scope` carries no granted scope (section 4.3.3), so it is refused (D-067) unless `allowEmptyScope` allows a token with no scope. |
 | ✅ | MCP: the access token is audience-restricted to the MCP server | `aud` = the resource. |
 | ✅ | Section 3.1 `act` | Accepted (shape-checked, at most 4 nested actors) and carried into the access token. |
 | ✅ | Section 3.2 `sub_id` (`saml-nameid`) | Resolves users by SAML NameID when the trust entry maps it; never a source of trust (section 9.8). One it can't use (absent when required, another format, transient, unmapped) is `invalid_grant`, as section 3.2.2 requires. |

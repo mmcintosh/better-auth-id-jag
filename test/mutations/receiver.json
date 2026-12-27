@@ -308,7 +308,43 @@
  {
   "name": "S8 no_scope after subject resolution",
   "file": "src/receiver/grant.ts",
-  "a": "    if (scopes.length === 0 && !o.allowEmptyScope) refuse(\"no_scope\", claims.scope ?? \"(none)\");\n",
+  "a": "    if (scopes.length === 0 && !emptyAllowed) refuse(\"no_scope\", claims.scope ?? \"(none)\");\n",
+  "b": "",
+  "paths": [
+   "test/receiver"
+  ]
+ },
+ {
+  "name": "S7 allowEmptyScope when-absent: scopes named and not grantable get an empty token",
+  "file": "src/receiver/grant.ts",
+  "a": "(o.allowEmptyScope === \"when-absent\" && !namesScope)",
+  "b": "o.allowEmptyScope === \"when-absent\"",
+  "paths": [
+   "test/receiver"
+  ]
+ },
+ {
+  "name": "S7 allowEmptyScope when-absent: the ID-JAG's scopes not looked at",
+  "file": "src/receiver/grant.ts",
+  "a": "splitScope(claims.scope).length > 0 || ",
+  "b": "",
+  "paths": [
+   "test/receiver"
+  ]
+ },
+ {
+  "name": "S7 allowEmptyScope when-absent: the request's scopes not looked at",
+  "file": "src/receiver/grant.ts",
+  "a": " || splitScope(typeof body.scope === \"string\" ? body.scope : undefined).length > 0",
+  "b": "",
+  "paths": [
+   "test/receiver"
+  ]
+ },
+ {
+  "name": "S7 allowEmptyScope when-absent: refused like false",
+  "file": "src/receiver/grant.ts",
+  "a": " || (o.allowEmptyScope === \"when-absent\" && !namesScope)",
   "b": "",
   "paths": [
    "test/receiver"

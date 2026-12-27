@@ -25,6 +25,7 @@ describe("options are validated when the plugin is built", () => {
     ["a tiny JWKS size cap", { jwks: { maxBytes: 10 } }],
     ["fetch that isn't a function", { fetch: "https://proxy.example" }],
     ["a non-boolean allowPublicClients", { allowPublicClients: "yes" }],
+    ["an unknown allowEmptyScope value", { allowEmptyScope: "always" }],
     ["an audit retention of 0 days", { auditLog: { retentionDays: 0 } }],
     ["a non-boolean requireResourceClaim", { requireResourceClaim: 1 }],
     ["an empty jitRole", { trustedIssuers: [{ ...TRUST[0], organizationId: "org", jitRole: "" }] }],
