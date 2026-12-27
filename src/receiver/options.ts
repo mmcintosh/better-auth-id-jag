@@ -156,7 +156,8 @@ export interface IdJagGrantOptions extends AuditOptions {
   /**
    * Issue a token with no scope when no scope can be granted, instead of `invalid_scope`. `true`: always.
    * `"when-absent"`: only when neither the ID-JAG nor the request names a scope; scopes that are named and can't be
-   * granted are still refused. Default false.
+   * granted are still refused. Default false. No effect for a resource with `allowedScopes`: oauth-provider issues no
+   * token without a scope for it, so it is `invalid_scope`.
    */
   allowEmptyScope?: boolean | "when-absent" | undefined;
   /** Refuse an ID-JAG without a `resource` claim (public `missing_claim`). Default false (D-A06). */

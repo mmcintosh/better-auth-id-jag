@@ -10,6 +10,13 @@
   ID-JAG or the request names and that can't be granted are still refused, which `true` doesn't do. The default is
   unchanged: refuse.
 
+### Fixed
+
+- **`allowEmptyScope` with a resource that has `allowedScopes`**: `oauthProvider()` issues no token without a scope for
+  such a resource, so the redemption was refused only after the ID-JAG was spent, the user looked up and, with
+  `jitProvisioning`, created. It is now refused before any of that. The client still sees `invalid_scope`, and the audit reason
+  is `no_scope` instead of `provider_refused`.
+
 ### Example
 
 - **The example Workers' migrations add `oauthClient.idTokenSignedResponseAlg`**, the column Better Auth

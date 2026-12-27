@@ -128,6 +128,37 @@ describe("on oauthProvider() instead of mcp()", () => {
     expect(doc.grant_types_supported).toContain(JWT_BEARER_GRANT);
   });
 
+  // oauth-provider issues no token without a scope for a resource that has `allowedScopes`, and would say so only after
+  // the ID-JAG was spent and a user created. The list comes from the options, or from an edit of the resource's row.
+  it.each([
+    ["when-absent", "the options"],
+    ["when-absent", "the resource's row"],
+    [true, "the options"],
+    [true, "the resource's row"],
+  ] as const)("allowEmptyScope %j, a resource with allowedScopes (from %s): no_scope before the ID-JAG is spent or a user created", async (allowEmptyScope, from) => {
+    const idp = await testIdp();
+    const rec = recorder();
+    const h = await receiverHost("oauth-provider", {
+      receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri, jitProvisioning: { trustEmailVerified: true } }], fetch: network(idp).fetch, allowEmptyScope },
+      recorder: rec,
+      resources: [from === "the options" ? { identifier: MCP_RESOURCE, allowedScopes: ["read"] } : MCP_RESOURCE],
+    });
+    const client = await createClient(h);
+    const count = async (model: string) => (await h.ctx.adapter.findMany({ model })).length;
+    const mint = (scope: string | undefined, sub: string) => idp.mint(idp.claims({ sub, client_id: client.client_id, scope, email: `${sub}@acme.com`, email_verified: true }));
+    // The same host with a scope: a token, and a user created. (This also makes sure the resource's row exists.)
+    const ok = await redeem(h, client, await mint("read", crypto.randomUUID()));
+    expect(ok.status, ok.text).toBe(200);
+    if (from !== "the options") await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: MCP_RESOURCE }], update: { allowedScopes: ["read"] } });
+    const before = [await count("user"), await count("idJagJti")];
+    const r = await redeem(h, client, await mint(undefined, crypto.randomUUID()));
+    await rec.settle();
+    expect(r.status, r.text).toBe(400);
+    expect(r.body.error).toBe("invalid_scope");
+    expect(rec.refused.at(-1)).toMatchObject({ reason: "no_scope", detail: "the resource has allowedScopes" });
+    expect([await count("user"), await count("idJagJti")]).toEqual(before);
+  });
+
   it("the request may only pick a resource the ID-JAG names, even a registered one", async () => {
     const idp = await testIdp();
     const rec = recorder();

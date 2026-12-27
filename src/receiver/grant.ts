@@ -49,6 +49,17 @@ function resourceScopes(opts: Opts, resource: string | undefined): string[] {
   return (advertised ?? (opts.scopes as string[] | undefined) ?? DEFAULT_PROVIDER_SCOPES) as string[];
 }
 
+/**
+ * Whether oauth-provider limits this resource to its own `allowedScopes`, from the options or from its row (which can be
+ * edited later). For such a resource it issues no token without a scope.
+ */
+async function hasAllowedScopes(ctx: OAuthExtensionGrantHandlerInput["ctx"], opts: Opts, resource: string): Promise<boolean> {
+  if (opts.resources?.some((r) => typeof r !== "string" && r.identifier === resource && Array.isArray(r.allowedScopes))) return true;
+  const model = opts.schema?.oauthResource?.modelName ?? "oauthResource";
+  const row = await ctx.context.adapter.findOne<{ allowedScopes?: unknown }>({ model, where: [{ field: "identifier", value: resource }] });
+  return row?.allowedScopes !== null && row?.allowedScopes !== undefined;
+}
+
 /** Which resource the token is for, before it is checked against the registered set. */
 function chooseResource(claimed: string[] | undefined, requested: string[] | undefined, fallback: string | undefined, registered: string[]): string {
   if (requested && requested.length !== 1) refuse("unknown_resource", "one resource per request");
@@ -178,6 +189,8 @@ export async function handleIdJagGrant(input: OAuthExtensionGrantHandlerInput, o
 
     // 7. The chosen resource must be registered.
     if (!registered.includes(resource)) refuse("unknown_resource", resource);
+    // oauth-provider would refuse this one itself, but only after the ID-JAG was spent and the subject resolved (S8).
+    if (scopes.length === 0 && (await hasAllowedScopes(ctx, opts, resource))) refuse("no_scope", "the resource has allowedScopes");
 
     // 8. Single use (S3). The row's expiry is computed from exp + skew by the core.
     const first = await recordJti(ctx.context.adapter, { side: "accepted", jti: claims.jti, iss: claims.iss, aud: audience, sub: claims.sub, clientId: authn.clientId, exp: claims.exp, clockSkewSeconds: o.clockSkewSeconds });

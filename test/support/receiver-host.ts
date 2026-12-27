@@ -153,7 +153,7 @@ export interface HostOptions {
   recorder?: Recorder;
   fetchClientMetadata?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
   /** oauthProvider() only: its resources. */
-  resources?: string[];
+  resources?: (string | { identifier: string; allowedScopes?: string[] })[];
   /** Better Auth's `databaseHooks` (the concurrency tests hold inserts at a barrier with them). */
   databaseHooks?: BetterAuthOptions["databaseHooks"];
   /** False when the database is already migrated (the adapter matrix: MongoDB, Drizzle, Prisma). */
@@ -182,7 +182,7 @@ export async function receiverHost(kind: "mcp" | "oauth-provider", o: HostOption
           mcp({ ...common, resource: MCP_RESOURCE }) as unknown as BetterAuthPlugin,
           cimd({ fetchClientMetadataResource: o.fetchClientMetadata ?? (() => Promise.reject(new Error("no client metadata fetch"))) }),
         ]
-      : [oauthProvider({ ...common, resources: o.resources ?? [MCP_RESOURCE], clientRegistrationDefaultResources: o.resources ?? [MCP_RESOURCE] }) as unknown as BetterAuthPlugin];
+      : [oauthProvider({ ...common, resources: o.resources ?? [MCP_RESOURCE], clientRegistrationDefaultResources: (o.resources ?? [MCP_RESOURCE]).map((r) => (typeof r === "string" ? r : r.identifier)) }) as unknown as BetterAuthPlugin];
   const ssoOptions = typeof o.sso === "object" ? { ...(o.sso.domainVerification ? { domainVerification: { enabled: true } } : {}), ...(o.sso.organizationProvisioning ? { organizationProvisioning: o.sso.organizationProvisioning } : {}) } : {};
   const ssoPlugin = o.sso ? [sso(ssoOptions) as unknown as BetterAuthPlugin] : [];
   const logs = o.logs;

@@ -2402,5 +2402,10 @@ scopes and none can be granted, so a client that asked for the wrong scope isn't
   `scope` and expect a token. Of their 35 checks the receiver passes 24 by default, 32 with `true` and 34 with
   `"when-absent"`. The one left wants `invalid_target` for a `resource` claim we don't govern; draft -06 section 4.4.1
   says that MUST be `invalid_grant`.
-- **Evidence:** `test/receiver/grant.test.ts`, the two tests named `allowEmptyScope "when-absent"`; the "S7 allowEmptyScope" entries of
-  `test/mutations/receiver.json`, all caught; the suite 1311 passed, 215 skipped (Node and workerd).
+- **Not for a resource with `allowedScopes`.** oauth-provider refuses a token without a scope for it, after our single-use
+  and subject steps: the ID-JAG was spent, JIT may have created the user, and the answer told a known user from an
+  unknown one. `true` had this fault already. The receiver now looks for the list in the options and in the resource's
+  row, and refuses with `no_scope` first. The row is read only when there is no scope to grant.
+- **Evidence:** `test/receiver/hosts.test.ts`, the four `allowedScopes` cases; `test/receiver/grant.test.ts`, the two
+  tests named `allowEmptyScope "when-absent"`; the "allowEmptyScope" entries of `test/mutations/receiver.json`, all
+  caught but one, which is explained there; the suite 1319 passed, 215 skipped (Node and workerd).
