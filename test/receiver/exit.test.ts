@@ -1,4 +1,4 @@
-// The Track A exit criterion (plan §5): a hand-minted ID-JAG from a test IdP yields an access token
+// The Track A exit criterion (plan section 5): a hand-minted ID-JAG from a test IdP yields an access token
 // that @better-auth/mcp's requireMcpAuth accepts for the right resource and rejects for another.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requireMcpAuth } from "@better-auth/mcp";
@@ -46,5 +46,26 @@ describe("exit criterion: requireMcpAuth", () => {
     expect(tampered.status).toBe(401);
     expect(seen).toHaveLength(1);
     expect(asFetched.every((u) => u === `${ISSUER}/jwks`)).toBe(true);
+  });
+
+  it("refuses a token with no scope (allowEmptyScope): 401, as the README says", async () => {
+    const idp = await testIdp();
+    const h = await receiverHost("mcp", { receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri }], fetch: network(idp).fetch, allowEmptyScope: true } });
+    const client = await createClient(h);
+    const sub = crypto.randomUUID();
+    await linkedUser(h, `id-jag:${idp.issuer}`, sub);
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => h.auth.handler(new Request(input instanceof Request ? input.url : String(input))));
+    const guard = requireMcpAuth(h.auth, async () => Response.json({ ok: true }), { resource: MCP_RESOURCE });
+    const call = async (scope: string | undefined) => {
+      const r = await redeem(h, client, await idp.mint(idp.claims({ sub, client_id: client.client_id, scope })));
+      expect(r.status, r.text).toBe(200);
+      return guard(new Request(MCP_RESOURCE, { method: "POST", headers: { authorization: `Bearer ${r.body.access_token}` }, body: "{}" }));
+    };
+    expect((await call("read")).status).toBe(200);
+    // If this fails, Better Auth now accepts an empty scope: the README, docs/interop.md and the option's comment change.
+    const refused = await call(undefined);
+    expect(refused.status).toBe(401);
+    // Better Auth 1.7.16 names no error in this header; later versions say invalid_token.
+    expect(refused.headers.get("www-authenticate")).toMatch(/^Bearer /);
   });
 });

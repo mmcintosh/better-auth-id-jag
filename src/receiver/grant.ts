@@ -211,7 +211,8 @@ export async function handleIdJagGrant(input: OAuthExtensionGrantHandlerInput, o
       userId: user.id,
       clientId: authn.clientId,
       resource,
-      scopes,
+      // What the token has: oauth-provider narrows further when the resource's row allows fewer scopes than the options.
+      scopes: typeof response.scope === "string" ? splitScope(response.scope) : scopes,
       jti: claims.jti,
       organizationId: trust.organizationId,
       resolvedBy: via,

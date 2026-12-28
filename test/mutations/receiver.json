@@ -2028,5 +2028,14 @@
   "paths": [
    "test/receiver/options.test.ts"
   ]
+ },
+ {
+  "name": "audit: id-jag.accepted lists the scopes asked of the provider, not the token's",
+  "file": "src/receiver/grant.ts",
+  "a": "typeof response.scope === \"string\" ? splitScope(response.scope) : scopes",
+  "b": "scopes",
+  "paths": [
+   "test/receiver"
+  ]
  }
 ]
