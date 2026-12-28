@@ -276,7 +276,7 @@ Adds the jwt-bearer grant to the host's token endpoint (`mcp()` or `oauthProvide
 | `scim` | | `{ acquireActiveSCIMUserLink }`, imported from `@better-auth/scim`: needed when a trusted issuer has `scim`. See [SCIM-provisioned users](#scim-provisioned-users). |
 | `defaultResource` | | The resource when neither the ID-JAG nor the request names one. Must be a registered resource. |
 | `requireResourceClaim` | `false` | Refuse an ID-JAG without a `resource` claim. |
-| `allowEmptyScope` | `false` | Issue a token with no scope when the intersection is empty, instead of `invalid_scope`. `requireMcpAuth()` answers `401 invalid_token` to such a token, so this is only for a resource server that accepts one. No effect for a resource with `allowedScopes`: `oauthProvider()` issues no token without a scope for it. |
+| `allowEmptyScope` | `false` | Issue a token with no scope when the intersection is empty, instead of `invalid_scope`. `requireMcpAuth()` answers `401 invalid_token` to such a token, so this is only for a resource server that accepts one. For a resource with `allowedScopes`, `oauthProvider()` still issues no token without a scope, and by then the ID-JAG is used up and `jitProvisioning` may have created the user. |
 | `allowPublicClients` | `false` | Accept a client without client authentication. Outside the draft: -06 section 4.4 says a request with neither client authentication nor a sender-constrained ID-JAG MUST be refused, and sender-constrained ID-JAGs aren't supported here. Logs a warning at startup when set. |
 | `clockSkewSeconds` | `60` | Allowed skew on `iat`, `nbf` and `exp`, 0 to 300. |
 | `maxLifetimeSeconds` | `900` | The longest `exp − iat` accepted. |

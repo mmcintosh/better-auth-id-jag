@@ -155,8 +155,9 @@ export interface IdJagGrantOptions extends AuditOptions {
   allowPublicClients?: boolean | undefined;
   /**
    * Issue a token with no scope when the intersection is empty, instead of `invalid_scope`. Default false.
-   * `requireMcpAuth()` refuses such a token (its `scope` is empty), so this is for resource servers that accept one. No
-   * effect for a resource with `allowedScopes`: oauth-provider issues no token without a scope for it.
+   * `requireMcpAuth()` refuses such a token (its `scope` is empty), so this is for resource servers that accept one.
+   * For a resource with `allowedScopes`, oauth-provider still issues no token without a scope, and by then the ID-JAG is
+   * used up and `jitProvisioning` may have created the user.
    */
   allowEmptyScope?: boolean | undefined;
   /** Refuse an ID-JAG without a `resource` claim (public `missing_claim`). Default false (D-A06). */
