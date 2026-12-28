@@ -128,6 +128,55 @@ describe("on oauthProvider() instead of mcp()", () => {
     expect(doc.grant_types_supported).toContain(JWT_BEARER_GRANT);
   });
 
+  // Its own resource per test: on Workers these tests share one database, and a row that exists is never re-seeded.
+  const ownResource = () => `https://api-${crypto.randomUUID()}.example/mcp`;
+
+  it("id-jag.accepted lists the scopes the token has, when the resource's row allows fewer than the options", async () => {
+    const idp = await testIdp();
+    const resource = ownResource();
+    const rec = recorder();
+    const h = await receiverHost("oauth-provider", { receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri }], fetch: network(idp).fetch }, recorder: rec, resources: [resource] });
+    const client = await createClient(h);
+    const sub = crypto.randomUUID();
+    await linkedUser(h, `id-jag:${idp.issuer}`, sub);
+    const go = async () => {
+      const r = await redeem(h, client, await idp.mint(idp.claims({ sub, client_id: client.client_id, resource, scope: "read write" })));
+      expect(r.status, r.text).toBe(200);
+      await rec.settle();
+      return [r.body.scope, decodePayload(r.body.access_token as string).scope, rec.accepted.at(-1)?.scopes];
+    };
+    expect(await go()).toEqual(["read write", "read write", ["read", "write"]]);
+    await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: resource }], update: { allowedScopes: ["read"] } });
+    expect(await go()).toEqual(["read", "read", ["read"]]);
+  });
+
+  // The known limitation in docs/security.md: oauth-provider checks these when it issues the token, after our single-use
+  // and subject steps. No token is issued.
+  it.each([
+    ["a disabled resource", { disabled: true }, "invalid_target"],
+    ["a scope the resource's row doesn't allow", { allowedScopes: ["read"] }, "invalid_scope"],
+    ["a client not linked to the resource", null, "invalid_target"],
+  ] as const)("%s is refused by oauth-provider, audited, and spends the ID-JAG", async (_, change, error) => {
+    const idp = await testIdp();
+    const resource = ownResource();
+    const rec = recorder();
+    const h = await receiverHost("oauth-provider", { receiver: { trustedIssuers: [{ issuer: idp.issuer, jwksUri: idp.jwksUri }], fetch: network(idp).fetch }, recorder: rec, resources: [resource] });
+    const client = await createClient(h);
+    const sub = crypto.randomUUID();
+    await linkedUser(h, `id-jag:${idp.issuer}`, sub);
+    const mint = () => idp.mint(idp.claims({ sub, client_id: client.client_id, resource, scope: "write" }));
+    expect((await redeem(h, client, await mint())).status).toBe(200);
+    if (change) await h.ctx.adapter.update({ model: "oauthResource", where: [{ field: "identifier", value: resource }], update: { ...change } });
+    else await h.ctx.adapter.deleteMany({ model: "oauthClientResource", where: [{ field: "clientId", value: client.client_id }] });
+    const token = await mint();
+    const r = await redeem(h, client, token);
+    expect([r.status, r.body.error], r.text).toEqual([400, error]);
+    expect(r.body).not.toHaveProperty("access_token");
+    await redeem(h, client, token);
+    await rec.settle();
+    expect(rec.refused.slice(-2).map((e) => e.reason)).toEqual(["provider_refused", "replay"]);
+  });
+
   it("the request may only pick a resource the ID-JAG names, even a registered one", async () => {
     const idp = await testIdp();
     const rec = recorder();

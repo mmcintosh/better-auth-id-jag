@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`id-jag.accepted` lists the scopes the token has.** When the resource's database row allowed fewer scopes than the
+  options, the token was right but the audit event also listed the scopes `oauthProvider()` had left out.
+
+### Docs
+
+- **`allowEmptyScope`**: `requireMcpAuth()` answers `401 invalid_token` to a token with no scope, so the option
+  doesn't help a client reach an MCP server that uses it. The README and docs/interop.md now say so.
+- **A known limitation, spelled out** in [docs/security.md](docs/security.md#known-limitations): `oauthProvider()`
+  refuses a disabled resource, a client not linked to it, or a scope its database row doesn't allow only after the
+  ID-JAG is used up.
+
 ### Example
 
 - **The example Workers' migrations add `oauthClient.idTokenSignedResponseAlg`**, the column Better Auth

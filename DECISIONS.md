@@ -2382,3 +2382,24 @@ D-048's rule again: development pins follow the newest 1.7.x once it is a day ol
   lint, `docs:check` (139 links), `pack:check`, the example Workers' and their tests' typecheck, and the three example
   Workers' `wrangler deploy --dry-run`; `pnpm audit --prod --audit-level low` "No known vulnerabilities found", and the
   full audit lists only that `mysql2`; the SAML end-to-end project on 1.7.32 with better-auth-saml-idp 1.8.1, 19 passed.
+
+## D-100: the audit event lists the token's scopes; what oauth-provider refuses late stays late (2026-12-27)
+
+- **`id-jag.accepted` takes its scopes from the token response.** oauth-provider holds a token to the `allowedScopes` in the
+  resource's database row, which an admin can make narrower than the options. The token was right, the event listed too
+  many. In 0.9.0.
+- **Late refusals are documented, not fixed.** oauth-provider refuses a disabled resource, a client not linked to it and
+  a scope its row doesn't allow only when it issues the token, after our single-use and subject steps (D-A15). No token
+  is issued, and `mcp()` links its resource to every new client, so by default it takes an admin's change to get there.
+- **Checking them first was built and dropped.** oauth-provider has no call that says whether it would issue a token, so
+  the receiver had to read the rows and repeat its rules. Each review found another case where the two differ
+  (`cachedResources`, the seed modes, an empty list on 1.7 and 1.8). The last one was worse than the fault: with
+  `resourceSeedMode` `merge` or `overwrite` and a failed startup seed, refusing by the old row kept oauth-provider from
+  retrying the seed, so valid requests could stay refused. Worth another look if oauth-provider gets such a call.
+- **A token with no scope only when nobody named one** (`allowEmptyScope: "when-absent"`) was dropped too. It was for
+  clients that ask their IdP for no scope, but `requireMcpAuth()` answers `401 invalid_token` to a token whose `scope` is
+  empty (Better Auth 1.7.32; 1.8.0-beta.13 has the same code). The refusal D-067 chose tells such a client more.
+  `allowEmptyScope: true` has the same limit, now in the README.
+- **Evidence:** `test/receiver/hosts.test.ts`, "id-jag.accepted lists the scopes the token has" and "is refused by
+  oauth-provider, audited, and spends the ID-JAG"; `test/receiver/exit.test.ts`, "refuses a token with no scope"; the
+  "audit: id-jag.accepted" entry of `test/mutations/receiver.json`, caught.
