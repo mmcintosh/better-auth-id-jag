@@ -321,7 +321,7 @@ ID-JAG without one; Claude Code 2.1.319 has no command-line option to ask for sc
 Under draft -06 section 4.3.3 the IdP "MUST include the granted values, if any" in `scope`, so an ID-JAG without `scope` grants
 no scope, and refusing it is right. A receiver option to grant the client's registered scopes instead was drafted and
 not adopted (D-067). With `allowEmptyScope: true` the redemption would succeed with an access token that has no scope,
-which `requireMcpAuth()` then refuses (`401 invalid_token`), so Claude Code would still not reach the MCP server.
+which `requireMcpAuth()` then refuses (`401`), so Claude Code would still not reach the MCP server.
 A client works with this receiver once it asks the IdP for scopes, as VS Code does (the scopes in the 401 or in
 `scopes_supported`).
 

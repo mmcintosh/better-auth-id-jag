@@ -9,7 +9,7 @@
 
 ### Docs
 
-- **`allowEmptyScope`**: `requireMcpAuth()` answers `401 invalid_token` to a token with no scope, so the option
+- **`allowEmptyScope`**: `requireMcpAuth()` answers `401` to a token with no scope, so the option
   doesn't help a client reach an MCP server that uses it. The README and docs/interop.md now say so.
 - **A known limitation, spelled out** in [docs/security.md](docs/security.md#known-limitations): `oauthProvider()`
   refuses a disabled resource, a client not linked to it, or a scope its database row doesn't allow only after the
