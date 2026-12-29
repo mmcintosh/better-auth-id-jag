@@ -85,9 +85,9 @@
     "@better-auth/oauth-provider": "1.7.32",
     "@better-auth/scim": "1.7.32",
     "@better-auth/sso": "1.7.32",
-    "@biomejs/biome": "2.6.11",
-    "@cloudflare/vitest-plugin": "1.13.0",
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@biomejs/biome": "2.6.12",
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@cloudflare/workers-types": "5.20261223.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@types/node": "26.6.12",
@@ -107,7 +107,7 @@
     "typescript": "7.1.2",
     "typescript-5": "npm:typescript@5.9.3",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
